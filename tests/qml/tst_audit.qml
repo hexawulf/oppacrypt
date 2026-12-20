@@ -5,7 +5,7 @@ import Quickshell.Io
 import "../.." as Plugin
 import "../../components" as Components
 
-// Regressions from the 1.0.0 audit. Each one failed on the code it was written for.
+// Regressions from the audit before the first release. Each one failed on the code it was written for.
 Item {
   id: host
   width: 440

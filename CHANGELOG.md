@@ -6,9 +6,9 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-20
+## [0.9.0] - 2026-12-20
 
-Initial release of the Oppacrypt Omarchy shell plugin (`hexawulf.oppacrypt`).
+First public release of the Oppacrypt Omarchy shell plugin (`hexawulf.oppacrypt`).
 
 ### Added
 - Shared `Service.qml` and bar widget `Panel.qml` (`hexawulf.oppacrypt`) for
