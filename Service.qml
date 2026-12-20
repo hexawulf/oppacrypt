@@ -459,13 +459,14 @@ Item {
     var all = _lockOppacryptFailedNames.concat(_lockCmStillOpenNames)
     _lockOppacryptFailedNames = []
     _lockCmStillOpenNames = []
-    if (all.length > 0 && _sessionLocked) {
+    if (all.length > 0) {
       _lockNotice = all.join(", ")
       notificationRequested()
     }
   }
 
   function _onCryptomatorLockCheckFinished(stillOpen) {
+    if (!_sessionLocked) return
     _lockCmStillOpenNames = Array.isArray(stillOpen) ? stillOpen : []
     _lockCmDone = true
     _maybeEmitLockNotice()

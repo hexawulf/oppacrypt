@@ -60,6 +60,8 @@ Item {
   property var menuEntries: []
   property var rows: []
   property bool lockCheckPending: false
+  // Vaults that were open when the screen locked. Only "locked" ends that.
+  property var _lockWatch: ({})
 
   property string _lastMenuSig: ""
   property var _mountCallbacks: []
@@ -77,28 +79,22 @@ Item {
     return out
   }
   readonly property int trayItemCount: _matchingTrayItems.length
-  readonly property var activeTrayItem: trayItemCount === 1 ? _matchingTrayItems[0] : null
+  readonly property var activeTrayItem: binaryFound && trayItemCount === 1 ? _matchingTrayItems[0] : null
   readonly property bool trayUsable: trayItemCount === 1 && menuEntries.length > 0
 
   readonly property int openCount: {
     if (!present) return 0
-    let n = 0
+    // Vaults with the same name can share one folder: one mount, one open vault.
+    let seen = {}
     for (let i = 0; i < rows.length; i++) {
-      if (rows[i] && rows[i].isOpen) n += 1
+      if (rows[i] && rows[i].isOpen) seen[rows[i].mountpoint || rows[i].id] = true
     }
-    return n
+    return Object.keys(seen).length
   }
   readonly property bool hasLockableOpen: {
     if (!present) return false
     for (let i = 0; i < rows.length; i++) {
       if (rows[i] && rows[i].canClose) return true
-    }
-    return false
-  }
-  readonly property bool hasOpenNoLock: {
-    if (!present) return false
-    for (let i = 0; i < rows.length; i++) {
-      if (rows[i] && rows[i].state === "open-nolock") return true
     }
     return false
   }
@@ -426,7 +422,7 @@ Item {
 
   // Lock every Cryptomator vault currently in state "open".
   // When forLock is true, schedules a single-shot 5 s verification timer if any
-  // Cryptomator vault is open or open-nolock.
+  // Cryptomator vault is open.
   function lockAllOpen(forLock) {
     var attempted = 0
     var hadOpen = false
@@ -434,16 +430,19 @@ Item {
       return { attempted: 0, waiting: false }
     }
     let currentRows = rows.slice(0)
+    let watch = {}
     for (let i = 0; i < currentRows.length; i++) {
       let r = currentRows[i]
       if (!r || !r.isOpen) continue
       hadOpen = true
+      watch[r.id] = true
       if (r.state === "open") {
         let res = lockVault(r.id)
         if (res.ok) attempted += 1
       }
     }
     if (forLock === true && hadOpen) {
+      _lockWatch = watch
       lockCheckPending = true
       lockCheckTimer.restart()
       return { attempted: attempted, waiting: true }
@@ -464,8 +463,9 @@ Item {
       recomputeRows()
       let stillOpen = []
       for (let i = 0; i < rows.length; i++) {
-        if (rows[i] && rows[i].isOpen) {
-          stillOpen.push(rows[i].label)
+        let r = rows[i]
+        if (r && (r.isOpen || (_lockWatch[r.id] === true && r.state !== "locked"))) {
+          stillOpen.push(r.label)
         }
       }
       lockCheckFinished(stillOpen)
@@ -480,8 +480,11 @@ Item {
     }
     var vault = _findVaultById(vaultId)
     if (!vault) {
-      return { ok: false, errorKey: "result.other" }
+      return { ok: false, errorKey: "cryptomator.labelsSaveFailed" }
     }
+    // The unchanged original name is no label, or a later rename would not show.
+    var row = _findRowById(vaultId)
+    if (row && Cryptomator.sanitizeText(rawLabel) === row.defaultLabel) rawLabel = ""
     var v = Cryptomator.validateLabelInput(rawLabel)
     if (!v.ok) {
       return { ok: false, errorKey: v.errorKey }
@@ -593,6 +596,8 @@ Item {
     onFailedToStart: failed()
     onExited: function(exitCode) {
       if (exitCode !== 0) failed()
+      // A refresh during the save has read the old file.
+      else root.loadLabels()
     }
   }
 

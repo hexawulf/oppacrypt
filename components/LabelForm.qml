@@ -4,7 +4,6 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "../lib/Model.js" as Model
-import "../lib/Cryptomator.js" as Cryptomator
 
 // Single-field form for setting or clearing a Cryptomator vault's custom label
 // stored in cryptomator.json (never touches Cryptomator's own settings.json).
@@ -46,14 +45,12 @@ ColumnLayout {
   function submitNow() {
     errorMessage = ""
     if (!root.service || root.vaultId === "") return
-    let v = Cryptomator.validateLabelInput(labelField.text)
-    if (!v.ok) {
-      errorMessage = root.strings.t(v.errorKey)
-      return
-    }
-    let res = root.service.setCryptomatorLabel(root.vaultId, v.label)
+    let res = root.service.setCryptomatorLabel(root.vaultId, labelField.text)
     if (!res || !res.ok) {
-      errorMessage = root.strings.t((res && res.errorKey) ? res.errorKey : "result.other")
+      let key = (res && res.errorKey) ? res.errorKey : "cryptomator.labelsSaveFailed"
+      errorMessage = key === "cryptomator.labelsDamaged"
+        ? root.strings.t(key).arg(Model.sanitizeText(root.service.cryptomatorLabelsError || "unreadable"))
+        : root.strings.t(key)
       return
     }
     clearForm()
