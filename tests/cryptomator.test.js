@@ -391,3 +391,11 @@ test('computeMountName treats every Unicode space as Cryptomator does', () => {
   assert.equal(CM.computeMountName('報稅\u3000資料', '/v'), '報稅 資料');
   assert.equal(CM.computeMountName('a\ufeffb', '/v'), 'a\ufeffb');
 });
+
+test('describeMenuEntry copies a live entry and survives half-built ones', () => {
+  const entry = { modelData: { text: '* a', hasChildren: true }, sub: { children: { values: [{ text: 'Lock' }, null, {}] } } };
+  assert.deepEqual(CM.describeMenuEntry(entry), { text: '* a', isSeparator: false, hasChildren: true, children: ['Lock', '', ''] });
+  assert.deepEqual(CM.describeMenuEntry({ modelData: { isSeparator: true } }), { text: '', isSeparator: true, hasChildren: false, children: [] });
+  assert.equal(CM.describeMenuEntry({ modelData: null }), null);
+  assert.equal(CM.describeMenuEntry(null), null);
+});

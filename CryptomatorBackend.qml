@@ -150,24 +150,11 @@ Item {
       return { entries: entries, objects: objects }
     }
     for (let i = 0; i < subInst.count; i++) {
-      let d = subInst.objectAt(i) as MenuEntryWatcher
-      if (!d || !d.modelData) continue
-      let md = d.modelData
-      let isSep = md.isSeparator === true
-      let hasKids = md.hasChildren === true
-      let subVals = (d.sub && d.sub.children && d.sub.children.values) ? d.sub.children.values : []
-      let kidTexts = []
-      for (let k = 0; k < subVals.length; k++) {
-        let c = subVals[k]
-        kidTexts.push(c ? String(c.text || "") : "")
-      }
-      entries.push({
-        text: String(md.text || ""),
-        isSeparator: isSep,
-        hasChildren: hasKids,
-        children: kidTexts
-      })
-      objects.push(d)
+      let watcher = subInst.objectAt(i)
+      let entry = Cryptomator.describeMenuEntry(watcher)
+      if (!entry) continue
+      entries.push(entry)
+      objects.push(watcher)
     }
     return { entries: entries, objects: objects }
   }

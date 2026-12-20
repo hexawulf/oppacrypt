@@ -40,6 +40,8 @@ Scope {
     id: svc
     _cliBinaryOverride: root.cliBin
     _policyPathOverride: root.policyPath
+    // This run is about oppacrypt-cli: leave an installed Cryptomator alone.
+    _cmBinaryOverride: "/nonexistent-cryptomator"
     _privLauncher: root.launcher
     _configPathOverride: root.configPath
     _uidOverride: parseInt(Quickshell.env("E2E_UID") || "1000", 10)
