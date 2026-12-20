@@ -1,0 +1,110 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Gate (lint, tests, version match, tarball)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Install tools and Qt6 QML test runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            jq shellcheck \
+            qt6-declarative-dev-tools \
+            qml6-module-qtqml \
+            qml6-module-qtqml-models \
+            qml6-module-qtqml-workerscript \
+            qml6-module-qtquick \
+            qml6-module-qtquick-controls \
+            qml6-module-qtquick-layouts \
+            qml6-module-qtquick-templates \
+            qml6-module-qtquick-window \
+            qml6-module-qttest \
+            qml6-module-qt-labs-folderlistmodel \
+            qt6-qpa-plugins \
+            libgl1 \
+            libegl1
+      - name: Verify tag matches manifest.json version and CHANGELOG
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#v}"
+          ver="$(jq -r '.version' manifest.json)"
+          [ "$tag" = "$ver" ] || { echo "tag ${GITHUB_REF_NAME} != manifest version ${ver}"; exit 1; }
+          awk -v heading="## [$tag]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > /tmp/release-notes.md
+          test -s /tmp/release-notes.md
+      - name: Shellcheck and tests
+        env:
+          REQUIRE_COVERAGE: "1"
+        run: |
+          shellcheck tests/run assets/build.sh tests/e2e/*.sh tests/look/run.sh
+          ./tests/run
+          python3 tests/look/contrast-check.py
+      - name: Build release archive and verify checksum
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          git archive --format=tar.gz --prefix="oppacrypt-${GITHUB_REF_NAME}/" -o "release/oppacrypt-${GITHUB_REF_NAME}.tar.gz" HEAD
+          ( cd release && sha256sum "oppacrypt-${GITHUB_REF_NAME}.tar.gz" > SHA256SUMS && sha256sum -c SHA256SUMS )
+
+  publish:
+    name: Publish (tarball, SHA256SUMS, attestation, GitHub release)
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build tarball and SHA256SUMS
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          git archive --format=tar.gz --prefix="oppacrypt-${GITHUB_REF_NAME}/" -o "release/oppacrypt-${GITHUB_REF_NAME}.tar.gz" HEAD
+          ( cd release && sha256sum "oppacrypt-${GITHUB_REF_NAME}.tar.gz" > SHA256SUMS )
+          version="${GITHUB_REF_NAME#v}"
+          awk -v heading="## [$version]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release/release-notes.md
+          test -s release/release-notes.md
+      - name: Attest release archive (build provenance)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: release/oppacrypt-*.tar.gz
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            "release/oppacrypt-${GITHUB_REF_NAME}.tar.gz" \
+            release/SHA256SUMS \
+            --verify-tag \
+            --title "Oppacrypt ${GITHUB_REF_NAME}" \
+            --notes-file release/release-notes.md

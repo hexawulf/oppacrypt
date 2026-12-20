@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install lint tools (jq, shellcheck, qmllint)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            jq shellcheck \
+            qt6-declarative-dev-tools \
+            qt6-declarative-dev \
+            qml6-module-qtqml \
+            qml6-module-qtquick \
+            qml6-module-qtquick-controls \
+            qml6-module-qtquick-layouts \
+            qml6-module-qtquick-templates \
+            qml6-module-qt-labs-folderlistmodel
+      - name: Validate manifest.json and plugin structure
+        run: |
+          set -euo pipefail
+          jq -e '.schemaVersion == 1' manifest.json >/dev/null
+          jq -e '.id == "hexawulf.oppacrypt"' manifest.json >/dev/null
+          jq -e '(.kinds | index("service")) != null and (.kinds | index("bar-widget")) != null' manifest.json >/dev/null
+          jq -e '.entryPoints.service == "Service.qml" and .entryPoints.barWidget == "Panel.qml"' manifest.json >/dev/null
+          test -f Service.qml && test -f Panel.qml
+          links="$(find . -name .git -prune -o -type l -print -quit)"
+          test -z "$links"
+          jq -e . i18n/en.json >/dev/null
+      - name: Shellcheck scripts
+        run: |
+          shellcheck tests/run assets/build.sh tests/e2e/*.sh tests/look/run.sh
+      - name: Run qmllint on shipped QML
+        run: |
+          set -euo pipefail
+          out="$(/usr/lib/qt6/bin/qmllint -I tests/qml/imports Service.qml Panel.qml components/*.qml 2>&1 || true)"
+          echo "$out"
+          # Reject any warning outside upstream dynamic QtObject host properties (bar.shell / loadedContent.keyTarget)
+          # and Panel.qml's external-Loader Component delegates (which cannot use ComponentBehavior: Bound).
+          bad="$(printf '%s\n' "$out" | grep -E '^(Warning|Error):' | grep -v -E 'Panel\.qml:[0-9]+:[0-9]+: ((Member|Property) "(shell|keyTarget)" not found|Unqualified access)' || true)"
+          if [ -n "$bad" ]; then
+            echo "Unexpected qmllint diagnostics:"
+            echo "$bad"
+            exit 1
+          fi
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Install Qt6 QML test runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            qt6-declarative-dev-tools \
+            qml6-module-qtqml \
+            qml6-module-qtqml-models \
+            qml6-module-qtqml-workerscript \
+            qml6-module-qtquick \
+            qml6-module-qtquick-controls \
+            qml6-module-qtquick-layouts \
+            qml6-module-qtquick-templates \
+            qml6-module-qtquick-window \
+            qml6-module-qttest \
+            qml6-module-qt-labs-folderlistmodel \
+            qt6-qpa-plugins \
+            libgl1 \
+            libegl1
+      - name: Run Node.js coverage suite and QML tests
+        env:
+          REQUIRE_COVERAGE: "1"
+        run: ./tests/run
+      - name: Run contrast ratio check
+        run: python3 tests/look/contrast-check.py
+      - name: Release dry run (tarball, SHA256SUMS, changelog check)
+        run: |
+          set -euo pipefail
+          ver="$(jq -r '.version' manifest.json)"
+          mkdir -p dist
+          git archive --format=tar.gz --prefix="oppacrypt-v${ver}/" -o "dist/oppacrypt-v${ver}.tar.gz" HEAD
+          ( cd dist && sha256sum "oppacrypt-v${ver}.tar.gz" > SHA256SUMS && sha256sum -c SHA256SUMS )
+          awk -v heading="## [$ver]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > dist/release-notes.md
+          test -s dist/release-notes.md
+
+  workflow-audit:
+    name: Workflow audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Audit workflows with actionlint and zizmor
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.7 -color
+          docker run --rm -v "$PWD:/repo:ro" -w /repo ghcr.io/zizmorcore/zizmor:1.5.2 --offline .github/workflows

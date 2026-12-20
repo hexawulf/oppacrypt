@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Author: 0xWulf (dev@0xwulf.dev)
+# Description: Run Oppacrypt plugin Node.js unit tests (with coverage gates) and QML tests.
+# Date modified: 2026-12-20
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+echo "=== Node.js unit tests ==="
+if node --help 2>&1 | grep -q -- '--test-coverage-lines'; then
+  node --test \
+    --experimental-test-coverage \
+    --test-coverage-lines=95 \
+    --test-coverage-branches=90 \
+    "$root/tests"/*.test.js
+elif [[ "${REQUIRE_COVERAGE:-0}" == "1" ]]; then
+  echo "error: Node.js version $(node -v) lacks --test-coverage-lines (need Node >= 22.8)" >&2
+  exit 1
+else
+  echo "note: Node.js $(node -v) lacks --test-coverage-lines; running unit tests without coverage thresholds"
+  node --test "$root/tests"/*.test.js
+fi
+
+qml_test_runner="${QML_TEST_RUNNER:-}"
+if [[ -z "$qml_test_runner" ]]; then
+  if [[ -x /usr/lib/qt6/bin/qmltestrunner ]]; then
+    qml_test_runner=/usr/lib/qt6/bin/qmltestrunner
+  else
+    qml_test_runner="$(command -v qmltestrunner)"
+  fi
+fi
+
+echo "=== QML tests ($qml_test_runner) ==="
+QT_QPA_PLATFORM=offscreen \
+QT_QUICK_BACKEND=software \
+QML_XHR_ALLOW_FILE_READ=1 \
+"$qml_test_runner" \
+  -input "$root/tests/qml" \
+  -import "$root/tests/qml/imports" \
+  -o -,txt
