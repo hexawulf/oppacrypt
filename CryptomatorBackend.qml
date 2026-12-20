@@ -309,9 +309,20 @@ Item {
 
   function refreshAll() {
     probeBinary()
-    loadSettings()
-    loadLabels()
-    refreshMounts(null)
+  }
+
+  function _onBinaryProbed(found) {
+    binaryFound = found
+    if (found) {
+      loadSettings()
+      loadLabels()
+      refreshMounts(null)
+    } else {
+      settingsVaults = []
+      settingsReason = ""
+      mounts = []
+      recomputeRows()
+    }
   }
 
   // Unlock a locked Cryptomator vault: click the single submenu entry when the
@@ -566,9 +577,9 @@ Item {
 
   Job {
     id: binCheckProc
-    onFailedToStart: root.binaryFound = false
+    onFailedToStart: root._onBinaryProbed(false)
     onExited: function(exitCode) {
-      root.binaryFound = (exitCode === 0)
+      root._onBinaryProbed(exitCode === 0)
     }
   }
 

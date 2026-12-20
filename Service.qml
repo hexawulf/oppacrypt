@@ -30,6 +30,7 @@ Item {
   property int _uidOverride: -1
   property bool _autoInit: true
   property string _runDirOverride: ""
+  property string _cmBinaryOverride: ""
 
   readonly property string _effectiveCli: _cliBinaryOverride !== "" ? _cliBinaryOverride : cliPath
   readonly property string _effectivePolicy: _policyPathOverride !== "" ? _policyPathOverride : policyPath
@@ -607,6 +608,10 @@ Item {
   CryptomatorBackend {
     id: cmBackend
     autoInit: false
+    _binaryOverride: root._cmBinaryOverride
+    _labelsPathOverride: root._configPathOverride !== ""
+      ? (root._configPathOverride.slice(0, Math.max(0, root._configPathOverride.lastIndexOf("/"))) + "/cryptomator.json")
+      : ""
     onRowsChanged: root.vaultsChanged()
     onStateChangedNotice: function(messageKey) {
       root.lastResult = {
