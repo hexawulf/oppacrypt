@@ -17,8 +17,9 @@ Item {
   readonly property Item keyTarget: mode === "password" ? passwordPrompt.inputItem
     : mode === "add" ? addForm.inputItem
     : mode === "create" ? createForm.inputItem
+    : mode === "cm-label" ? labelForm.inputItem
     : keyCatcher
-  // list | password | add | create
+  // list | password | add | create | cm-label
   property string mode: "list"
   property int selectedIndex: 0
   property int menuRowIndex: -1
@@ -87,7 +88,16 @@ Item {
     unlockReadOnly = false
     passwordPrompt.clearField()
     createForm.clearPasswords()
+    labelForm.clearForm()
     keyCatcher.forceActiveFocus()
+  }
+
+  function openLabelMode(row) {
+    if (!row || isBusy || (service && service.cryptomatorLabelsDamaged)) return
+    if (service && typeof service.clearLastResult === "function") service.clearLastResult()
+    menuRowIndex = -1
+    mode = "cm-label"
+    labelForm.openForRow(row)
   }
 
   function beginUnlock(row, readOnly) {
@@ -229,7 +239,7 @@ Item {
   PanelKeyCatcher {
     id: keyCatcher
     anchors.fill: parent
-    blocked: root.mode === "password" || root.mode === "add" || root.mode === "create"
+    blocked: root.mode === "password" || root.mode === "add" || root.mode === "create" || root.mode === "cm-label"
     onMoveRequested: function(dx, dy) {
       if (dy !== 0) root.moveCursor(dy)
     }
@@ -336,6 +346,26 @@ Item {
         anchors.fill: parent
         anchors.margins: Style.space(5)
         text: tr.t("vaults.damaged").arg(Model.sanitizeText(root.service ? root.service.vaultsFileError : ""))
+        font.pixelSize: Style.font.caption
+        wrapMode: Text.WordWrap
+      }
+    }
+
+    // Damaged cryptomator.json warning banner (never overwrites; disables label editing).
+    BorderSurface {
+      objectName: "damagedCmLabelsBanner"
+      visible: root.hasCryptomator && !!(root.service && root.service.cryptomatorLabelsDamaged)
+      Layout.fillWidth: true
+      implicitHeight: cmDmgText.implicitHeight + Style.space(10)
+      radius: Style.cornerRadius
+      color: Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.16)
+      borderSpec: Border.flat(Commons.Color.urgent, 1)
+
+      PlainText {
+        id: cmDmgText
+        anchors.fill: parent
+        anchors.margins: Style.space(5)
+        text: tr.t("cryptomator.labelsDamaged").arg(Model.sanitizeText(root.service ? root.service.cryptomatorLabelsError : ""))
         font.pixelSize: Style.font.caption
         wrapMode: Text.WordWrap
       }
@@ -470,7 +500,7 @@ Item {
     // 1. Setup card when CLI or polkit policy is missing/outdated.
     SetupCard {
       objectName: "setupCard"
-      visible: root.needsSetup && !root.isBusy
+      visible: root.needsSetup && !root.isBusy && root.mode === "list"
       Layout.fillWidth: true
       setupInfo: root.service ? root.service.setupInfo : null
       strings: tr
@@ -519,6 +549,18 @@ Item {
       Layout.fillWidth: true
       service: root.service
       strings: tr
+      onCancelled: root.resetToList()
+    }
+
+    // 3b. Cryptomator custom label form (§2.3).
+    LabelForm {
+      id: labelForm
+      objectName: "cmLabelForm"
+      visible: !root.isBusy && root.mode === "cm-label"
+      Layout.fillWidth: true
+      service: root.service
+      strings: tr
+      onSubmitted: root.resetToList()
       onCancelled: root.resetToList()
     }
 
@@ -709,6 +751,7 @@ Item {
           onLockRequested: root.lockCryptomatorRow(modelData)
           onShowInAppRequested: root.showCryptomatorRow(modelData)
           onFolderRequested: root.openCryptomatorFolderRow(modelData)
+          onEditLabelRequested: root.openLabelMode(modelData)
           onMenuToggled: root.menuRowIndex = (root.menuRowIndex === flatIndex ? -1 : flatIndex)
         }
       }

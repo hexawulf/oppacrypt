@@ -109,5 +109,9 @@
   "cryptomator.stateChanged": "狀態已變更，請再試一次。",
   "cryptomator.binaryMissing": "無法啟動 /usr/bin/cryptomator。",
   "cryptomator.labelsDamaged": "無法讀取 cryptomator.json（%1）。請先修正或移開該檔案；Oppacrypt 不會覆寫損壞的檔案。",
-  "cryptomator.labelsSaveFailed": "無法儲存 Cryptomator 標籤，請檢查 ~/.config/oppacrypt 資料夾。"
+  "cryptomator.labelsSaveFailed": "無法儲存 Cryptomator 標籤，請檢查 ~/.config/oppacrypt 資料夾。",
+  "cryptomator.labelForm.title": "變更名稱標籤",
+  "cryptomator.labelForm.fieldLabel": "Oppacrypt 顯示標籤",
+  "cryptomator.labelForm.note": "Cryptomator 中的保險庫名稱不會改變。留空即可恢復使用原始名稱。",
+  "cryptomator.labelForm.save": "儲存"
 }

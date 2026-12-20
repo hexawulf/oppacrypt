@@ -110,5 +110,9 @@
   "cryptomator.stateChanged": "Der Status hat sich geändert. Bitte erneut versuchen.",
   "cryptomator.binaryMissing": "Cryptomator konnte unter /usr/bin/cryptomator nicht gestartet werden.",
   "cryptomator.labelsDamaged": "cryptomator.json konnte nicht gelesen werden (%1). Korrigiere oder verschiebe die Datei vor Änderungen; Oppacrypt überschreibt sie nicht.",
-  "cryptomator.labelsSaveFailed": "Die Cryptomator-Bezeichnungen konnten nicht gespeichert werden. Prüfe den Ordner ~/.config/oppacrypt."
+  "cryptomator.labelsSaveFailed": "Die Cryptomator-Bezeichnungen konnten nicht gespeichert werden. Prüfe den Ordner ~/.config/oppacrypt.",
+  "cryptomator.labelForm.title": "Bezeichnung ändern",
+  "cryptomator.labelForm.fieldLabel": "Bezeichnung in Oppacrypt",
+  "cryptomator.labelForm.note": "Der Name des Tresors in Cryptomator bleibt unverändert. Leer lassen, um den ursprünglichen Namen zu verwenden.",
+  "cryptomator.labelForm.save": "Speichern"
 }
