@@ -2,7 +2,9 @@ import QtQuick
 import qs.Commons
 
 // Bar symbol for Oppacrypt: simplified padlock from the Oppacrypt avatar in
-// fixed teal #008F8B (>= 3.15:1 contrast across all 24 stock Omarchy themes).
+// teal #008F8B (>= 3.15:1 contrast across all 24 stock Omarchy themes). The
+// setting matchBar swaps it for the bar's text color, which follows the
+// wallpaper on a transparent bar.
 // State never depends on colour alone: shackle is closed when all vaults are
 // closed, and clearly lifted/open when at least one vault is open.
 Item {

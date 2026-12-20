@@ -88,6 +88,8 @@ Panel {
     }
     iconComponent: Component {
       Components.OppacryptIcon {
+        objectName: "barIcon"
+        color: root.setting("matchBar", false) === true ? root.barForeground : tealColor
         open: root.service ? root.service.openCount > 0 : false
       }
     }

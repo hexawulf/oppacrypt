@@ -111,9 +111,9 @@ Item {
 
   function test_setupStatesAndCopyCommand() {
     var reasons = [
-      { cliFound: false, cliVersion: "", policyFound: false, want: "missing-cli" },
-      { cliFound: true, cliVersion: "0.5.0", policyFound: true, want: "outdated-cli" },
-      { cliFound: true, cliVersion: "0.6.0", policyFound: false, want: "missing-policy" }
+      { cliFound: false, cliVersion: "", policyFound: false, want: "missing-cli", command: Model.INSTALL_COMMAND },
+      { cliFound: true, cliVersion: "0.5.0", policyFound: true, want: "outdated-cli", command: Model.INSTALL_COMMAND },
+      { cliFound: true, cliVersion: "0.6.0", policyFound: false, want: "missing-policy", command: Model.POLICY_COMMAND }
     ]
     for (var i = 0; i < reasons.length; i++) {
       var svc = createTemporaryObject(fakeServiceComp, tc, {
@@ -131,7 +131,7 @@ Item {
       compare(setupCard.visible, true)
       var copyBtn = findChild(view, "setupCopyButton")
       copyBtn.clicked()
-      verify(copiedCmd.indexOf("OPPACRYPT_POLKIT=1") !== -1)
+      compare(copiedCmd, reasons[i].command)
     }
   }
 
@@ -240,6 +240,21 @@ Item {
     var banner = findChild(view, "resultBanner")
     compare(banner.visible, true)
     compare(svc.lastResult.neutral, true)
+  }
+
+  // On a transparent bar the wallpaper can swallow the teal.
+  function test_iconCanUseTheBarsTextColor() {
+    Quickshell.reset()
+    var bar = createTemporaryQmlObject("import QtQuick; QtObject { property var shell: null; property bool sessionLocked: false; property color barForeground: '#123456' }", tc)
+    var panel = createTemporaryObject(panelComp, tc, { bar: bar })
+    var icon = findChild(panel, "barIcon")
+    compare(String(icon.color).toUpperCase(), "#008F8B")
+    panel.settings = { matchBar: "true" }
+    compare(String(icon.color).toUpperCase(), "#008F8B")
+    panel.settings = { matchBar: true }
+    compare(String(icon.color), "#123456")
+    bar.barForeground = "#abcdef"
+    compare(String(icon.color), "#abcdef")
   }
 
   function test_barButtonClickAndIconTeal() {

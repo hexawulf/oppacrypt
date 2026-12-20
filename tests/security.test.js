@@ -31,6 +31,29 @@ test('shipped QML never uses raw Text without PlainText', () => {
   }
 });
 
+// The Omarchy plugin marketplace reads the README and the shipped code and
+// refuses downloads that run without a check.
+test('install commands never run an unchecked download', () => {
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const model = fs.readFileSync(path.join(ROOT, 'lib/Model.js'), 'utf8');
+  for (const text of [readme, model]) {
+    assert.equal(/(curl|wget)[^\n]*\|\s*(sudo\s+|env\s+|\w+=\S+\s+)*(\/\S*\/)?(ba|da|z)?sh\b/.test(text), false);
+  }
+  const cmd = Model.INSTALL_COMMAND;
+  assert.match(cmd, /oppacrypt-cli\/[0-9a-f]{40}\/install\.sh && echo "[0-9a-f]{64} {2}install\.sh" \| sha256sum -c - && /);
+  assert.match(cmd, /sh install\.sh --version \d+\.\d+\.\d+\)$/);
+  const version = cmd.match(/--version (\d+\.\d+\.\d+)/)[1];
+  assert.ok(Model.compareSemver(version, Model.MIN_CLI_VERSION) >= 0);
+  assert.ok(readme.includes(cmd), 'README and setup card show different commands');
+});
+
+test('a missing policy is installed from the CLI on disk, without a download', () => {
+  const cmd = Model.setupState(true, '9.9.9', false).command;
+  assert.equal(/curl|wget|https?:/.test(cmd), false);
+  assert.ok(cmd.startsWith(Model.CLI_PATH + ' polkit-policy | sudo install '));
+  assert.ok(cmd.endsWith(' /dev/stdin ' + Model.POLICY_PATH));
+});
+
 test('shipped QML keeps CLI/policy paths readonly and never calls sudo or test-launcher', () => {
   const serviceSrc = fs.readFileSync(path.join(ROOT, 'Service.qml'), 'utf8');
   assert.match(serviceSrc, /readonly property string cliPath:\s*Model\.CLI_PATH/);

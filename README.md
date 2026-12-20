@@ -14,7 +14,7 @@
 ## Preview
 
 <p align="center">
-  <img src="preview.png" alt="Oppacrypt panel in matte-black theme" width="420">
+  <img src="preview.png" alt="Oppacrypt panel with VeraCrypt-compatible and Cryptomator vaults, and the password prompt, in the matte-black theme" width="760">
 </p>
 
 | Light theme (`catppuccin-latte`) | Cryptomator section | Unlock prompt | Create vault |
@@ -46,7 +46,7 @@ When `/usr/bin/cryptomator` is executable and Cryptomator's settings file lists 
 
 ## Requirements
 
-- [Omarchy](https://omarchy.org) desktop shell (Quickshell / Qt 6)
+- [Omarchy](https://omarchy.org) desktop shell (Quickshell / Qt 6), tested on 4.6.1, with horizontal and vertical bars
 - For VeraCrypt-compatible vaults: `oppacrypt-cli` **v0.6.0 or newer** at `/usr/local/bin/oppacrypt-cli` and its polkit policy at `/usr/local/share/polkit-1/actions/dev.0xwulf.oppacrypt.policy`
 - For Cryptomator vaults (optional): Cryptomator desktop app at `/usr/bin/cryptomator` (for example from the AUR) with the tray icon enabled for locking
 
@@ -55,10 +55,10 @@ When `/usr/bin/cryptomator` is executable and Cryptomator's settings file lists 
 ### 1. Install `oppacrypt-cli` and its polkit policy (for VeraCrypt-compatible vaults)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/hexawulf/oppacrypt-cli/main/install.sh | OPPACRYPT_POLKIT=1 sh
+(cd "$(mktemp -d)" && curl -fsSLo install.sh https://raw.githubusercontent.com/hexawulf/oppacrypt-cli/3a86e9e608ce489ed3f2b97459665ee6c6109190/install.sh && echo "9b56c89d79c0281c792e4ff88f36b1ba1663a50fe0fa96ec293061dee857ea4e  install.sh" | sha256sum -c - && OPPACRYPT_POLKIT=1 sh install.sh --version 0.6.1)
 ```
 
-You can also verify the GitHub build attestation during install (`OPPACRYPT_VERIFY_ATTESTATION=1 OPPACRYPT_POLKIT=1`).
+This downloads the installer of `oppacrypt-cli` 0.6.1 at a fixed commit and runs it only if its checksum matches. The installer checks the binary against the release's `SHA256SUMS`, and uses `sudo` only to copy the binary and the policy into place. With the GitHub CLI installed, write `OPPACRYPT_VERIFY_ATTESTATION=1` before `OPPACRYPT_POLKIT=1` to also check the build attestation.
 
 The polkit policy registers three actions for `/usr/local/bin/oppacrypt-cli`:
 
@@ -97,6 +97,7 @@ Configured in `~/.config/omarchy/shell.json` under `hexawulf.oppacrypt`:
 |---|---|---|---|
 | `closeOnLock` | boolean | `false` | Close open Oppacrypt vaults and lock open Cryptomator vaults when the screen locks. Vaults that stay open (for example because a file is in use or Cryptomator's tray icon is off) trigger one combined notification. |
 | `openFolder` | boolean | `false` | Open an Oppacrypt vault's folder automatically after unlocking (Oppacrypt vaults only; Cryptomator has its own setting). Off by default because an open file manager keeps the vault busy and blocks closing. |
+| `matchBar` | boolean | `false` | Draw the padlock in the bar's own text color instead of teal. Useful on a transparent bar, where that color follows the wallpaper. |
 
 The CLI path (`/usr/local/bin/oppacrypt-cli`) and Cryptomator path (`/usr/bin/cryptomator`) are fixed and are **not** user settings.
 
@@ -128,4 +129,4 @@ Your vault files remain untouched on disk and can always be opened directly with
 
 Cryptomator is a trademark of Skymatic GmbH; Oppacrypt is an independent project.
 
-MIT licence · **Oppacrypt `1.0.1`** · Erling Wulf Weinreich (0xWulf) · dev@0xwulf.dev
+MIT licence · **Oppacrypt `1.1.0`** · Erling Wulf Weinreich (0xWulf) · dev@0xwulf.dev
