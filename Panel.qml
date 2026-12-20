@@ -58,6 +58,13 @@ Panel {
     target: root.service
     function onNotificationRequested() {
       var names = root.service.takeLockNotice()
+      if (root.service.takeLockCheckFailed()) {
+        Quickshell.execDetached([
+          "omarchy-notification-send",
+          Model.neutralizeMarkup(strings.t("notify.lockFailedTitle")),
+          Model.neutralizeMarkup(strings.t("notify.lockCheckFailed"))
+        ])
+      }
       if (names === "") return
       Quickshell.execDetached([
         "omarchy-notification-send",

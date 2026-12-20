@@ -135,6 +135,56 @@ Item {
       compare(closed, ["a"])
     }
 
+    // pkexec waits for the admin password as long as nobody answers. Until it
+    // runs as root it can be ended, and the open vault must not wait for it.
+    function test_lockDoesNotWaitForAPasswordPrompt() {
+      var closed = []
+      var ctx = { open: [openEntry("a")], priv: function(argv, proc) {
+        if (argv[2] === "open") {
+          proc.onSignal = function() { proc.onSignal = null; proc.finish(143, "", "") }
+          return { async: true }
+        }
+        closed.push(argv[3]); ctx.open = []; return { exitCode: 0 }
+      } }
+      var svc = makeService(ctx, { closeOnLock: true })
+      svc.panelOpen = true
+      svc.openVault("/home/alex/b.vc", "b", "pw", false)
+      svc.handleSessionLockedChanged(true)
+      compare(closed, ["a"])
+    }
+
+    function test_promptStaysWithoutCloseOnLock() {
+      var signalled = 0
+      var svc = makeService({ priv: function(argv, proc) { proc.onSignal = function() { signalled += 1 }; return { async: true } } })
+      svc.panelOpen = true
+      svc.openVault("/home/alex/b.vc", "b", "pw", false)
+      svc.handleSessionLockedChanged(true)
+      compare(signalled, 0)
+    }
+
+    function test_lockSaysSoWhenItCannotCheck() {
+      var checks = []
+      var ctx = { open: [] }
+      var svc = makeService(ctx, { closeOnLock: true })
+      svc.panelOpen = true
+      svc.notificationRequested.connect(function() { checks.push(svc.takeLockNotice() + "|" + svc.takeLockCheckFailed()) })
+      ctx.status = { exitCode: 1, stderr: "broken" }
+      svc.handleSessionLockedChanged(true)
+      compare(checks, ["|true"])
+      compare(svc.takeLockCheckFailed(), false)
+
+      // Known vaults are still closed, and both things are said.
+      checks = []
+      svc.handleSessionLockedChanged(false)
+      ctx.status = null
+      ctx.open = [openEntry("a")]
+      ctx.priv = function() { return { exitCode: 4 } }
+      svc.refreshStatus()
+      ctx.status = { exitCode: 1, stderr: "broken" }
+      svc.handleSessionLockedChanged(true)
+      compare(checks, ["a|true"])
+    }
+
     function test_typedPasswordIsWiped_data() {
       return [{ tag: "panel close", lock: false }, { tag: "screen lock", lock: true }]
     }

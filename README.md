@@ -128,4 +128,4 @@ Your vault files remain untouched on disk and can always be opened directly with
 
 Cryptomator is a trademark of Skymatic GmbH; Oppacrypt is an independent project.
 
-MIT licence · **Oppacrypt `1.0.0`** · Erling Wulf Weinreich (0xWulf) · dev@0xwulf.dev
+MIT licence · **Oppacrypt `1.0.1`** · Erling Wulf Weinreich (0xWulf) · dev@0xwulf.dev

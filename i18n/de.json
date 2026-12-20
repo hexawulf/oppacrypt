@@ -94,6 +94,7 @@
   "validation.passwordMismatch": "Die Passwörter stimmen nicht überein.",
   "notify.lockFailedTitle": "Oppacrypt",
   "notify.lockFailedBody": "Nach der Bildschirmsperre noch geöffnet: %1",
+  "notify.lockCheckFailed": "Nach der Bildschirmsperre ließ sich nicht prüfen, welche Tresore offen sind.",
   "footer.keys": "↑↓/jk bewegen · Enter öffnen/schließen · a hinzufügen · n neu · Esc zurück",
   "cryptomator.section": "Cryptomator",
   "cryptomator.action.unlock": "Entsperren",

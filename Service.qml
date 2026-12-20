@@ -85,6 +85,9 @@ Item {
   property bool _refreshAgain: false
   property bool _lockClosePending: false
   property string _lockNotice: ""
+  property bool _lockCheckFailed: false
+  property bool _lockCheckFailedNotice: false
+  property bool _promptCancelled: false
   property bool _closeAllForLock: false
   property bool _sessionLocked: false
   property bool _lockOppacryptDone: true
@@ -94,8 +97,9 @@ Item {
   property var _existsCallback: null
 
   signal operationFinished(string action, int exitCode, string kind, bool focusPassword)
-  // A vault could not be closed on lock. There is one panel per monitor, so
-  // each asks takeLockNotice() and only the first gets the names.
+  // A vault could not be closed on lock, or nobody knows. There is one panel
+  // per monitor, so each asks takeLockNotice() and takeLockCheckFailed(), and
+  // only the first gets an answer.
   signal notificationRequested()
   // The panel content must forget every typed password now.
   signal wipeRequested()
@@ -241,6 +245,7 @@ Item {
     // Close on lock with fresh knowledge, or with the last one if status failed.
     if (_lockClosePending && !busy) {
       _lockClosePending = false
+      _lockCheckFailed = error !== ""
       closeAllOwnedVaults(true)
     }
   }
@@ -459,10 +464,10 @@ Item {
     var all = _lockOppacryptFailedNames.concat(_lockCmStillOpenNames)
     _lockOppacryptFailedNames = []
     _lockCmStillOpenNames = []
-    if (all.length > 0) {
-      _lockNotice = all.join(", ")
-      notificationRequested()
-    }
+    _lockCheckFailedNotice = _lockCheckFailed
+    _lockCheckFailed = false
+    if (all.length > 0) _lockNotice = all.join(", ")
+    if (all.length > 0 || _lockCheckFailedNotice) notificationRequested()
   }
 
   function _onCryptomatorLockCheckFinished(stillOpen) {
@@ -490,6 +495,12 @@ Item {
 
   function setCryptomatorLabel(vaultId, label) {
     return cmBackend.setLabel(vaultId, label)
+  }
+
+  function takeLockCheckFailed() {
+    var failed = _lockCheckFailedNotice
+    _lockCheckFailedNotice = false
+    return failed
   }
 
   function takeLockNotice() {
@@ -576,6 +587,13 @@ Item {
           // Ask first what is open. While an operation runs, its end asks again.
           _lockClosePending = true
           refreshStatus()
+          // A password prompt waits as long as nobody answers, and the open
+          // vaults would wait with it. Once pkexec runs the CLI as root, the
+          // signal no longer reaches it and the operation ends by itself.
+          if (busy && (activeOp === "open" || activeOp === "create")) {
+            _promptCancelled = true
+            privProc.signal(15)
+          }
         }
       }
     } else {
@@ -856,8 +874,10 @@ Item {
       root.activeTarget = ""
       root.awaitingPolkit = false
 
+      var cancelled = root._promptCancelled && exitCode !== 0
+      root._promptCancelled = false
       var mapped = Model.mapExitCode(op, exitCode, stderrText)
-      root.lastResult = {
+      root.lastResult = cancelled ? null : {
         action: op,
         exitCode: exitCode,
         kind: mapped.kind,
