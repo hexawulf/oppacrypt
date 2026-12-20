@@ -380,3 +380,40 @@ test('parseLabelsJson, serializeLabelsJson and validateLabelInput enforce §2.3 
   assert.deepEqual(CM.validateLabelInput(null), { ok: true, errorKey: '', label: '' });
   assert.equal(CM.validateLabelInput('a'.repeat(65)).errorKey, 'validation.labelTooLong');
 });
+
+test('computeMountName treats every Unicode space as Cryptomator does', () => {
+  // The list comes from CharMatcher.whitespace() in the Guava that Cryptomator 1.19.7 ships.
+  const spaces = '\u0009\u000a\u000b\u000c\u000d\u0020\u0085\u00a0\u1680\u2000\u2001\u2002\u2003\u2004' +
+    '\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000';
+  for (const ch of spaces) {
+    assert.equal(CM.computeMountName(`a${ch}${ch}b`, '/v'), 'a b', ch.codePointAt(0).toString(16));
+  }
+  assert.equal(CM.computeMountName('報稅\u3000資料', '/v'), '報稅 資料');
+  assert.equal(CM.computeMountName('a\ufeffb', '/v'), 'a\ufeffb');
+});
+
+test('describeMenuEntry copies a live entry and survives half-built ones', () => {
+  const entry = { modelData: { text: '* a', hasChildren: true }, sub: { children: { values: [{ text: 'Lock' }, null, {}] } } };
+  assert.deepEqual(CM.describeMenuEntry(entry), { text: '* a', isSeparator: false, hasChildren: true, children: ['Lock', '', ''] });
+  assert.deepEqual(CM.describeMenuEntry({ modelData: { isSeparator: true } }), { text: '', isSeparator: true, hasChildren: false, children: [] });
+  assert.equal(CM.describeMenuEntry({ modelData: null }), null);
+  assert.equal(CM.describeMenuEntry(null), null);
+});
+
+test('a name that appears twice in the menu is never clicked', () => {
+  const menu = [
+    { text: '* a', isSeparator: false, hasChildren: true, children: ['Lock', 'Reveal'] },
+    { text: 'a', isSeparator: false, hasChildren: true, children: ['Unlock'] },
+  ];
+  assert.equal(CM.findMenuAction(menu, 'a', 'lock', false).ok, false);
+  assert.equal(CM.findMenuAction(menu.slice().reverse(), 'a', 'unlock', false).ok, false);
+  assert.equal(CM.findMenuAction(menu.slice(0, 1), 'a', 'lock', false).ok, true);
+});
+
+test('valid settings above the size limit are refused', () => {
+  const json = JSON.stringify({ directories: [{ id: 'a', path: '/home/alex/a', displayName: 'a' }] });
+  assert.equal(CM.parseSettingsJson(json).ok, true);
+  const res = CM.parseSettingsJson(json + ' '.repeat(CM.MAX_SETTINGS_BYTES));
+  assert.equal(res.ok, false);
+  assert.match(res.reason, /limit/);
+});

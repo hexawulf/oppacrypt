@@ -40,6 +40,7 @@ When `/usr/bin/cryptomator` is executable and Cryptomator's settings file lists 
 - **Limits:**
   - Cryptomator's **tray icon** must be enabled in Cryptomator's preferences in order to lock vaults from Oppacrypt; without it, unlocked FUSE vaults still show as open with a folder button and a **Show in Cryptomator** action.
   - Cryptomator's tray menu is **not** a public stability-guaranteed API; Oppacrypt matches entries by vault name and submenu structure rather than translated text, and re-verifies entries at click time.
+  - Two Cryptomator vaults with the **same name** cannot be told apart in that menu, so Oppacrypt does not unlock or lock them; rename one in Cryptomator.
   - Creating, adding, or removing Cryptomator vaults is done in Cryptomator itself, not from Oppacrypt.
   - Only the native/AUR installation at `/usr/bin/cryptomator` is supported; **Flatpak is not supported**.
 
