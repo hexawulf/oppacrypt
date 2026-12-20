@@ -538,5 +538,37 @@ Item {
       compare(svc.cryptomator.lockCheckPending, false)
       assertNoForbiddenClicks()
     }
+
+    function test_asyncBinaryProbeAfterSettingsPopulatesRows() {
+      Quickshell.reset()
+      SystemTray.reset()
+      var files = {}
+      files[settingsPath] = JSON.stringify({
+        directories: [{ id: "async1", path: "/home/alex/async-vault", displayName: "Async Vault" }]
+      })
+      Quickshell.fileContents = files
+      var binProc = null
+      Quickshell.processHandler = function(argv, stdin, proc) {
+        if (argv[0] === "test" && argv[1] === "-x") {
+          binProc = proc
+          return { async: true }
+        }
+        return { exitCode: 127, stdout: "" }
+      }
+      var svc = createTemporaryObject(serviceComp, tc, {
+        _uidOverride: 1000,
+        _autoInit: false,
+        _runDirOverride: "/nonexistent"
+      })
+      svc.probeAndRefresh()
+      compare(svc.cryptomatorPresent, false)
+      compare(svc.cryptomatorRows.length, 0)
+      verify(binProc !== null)
+      // Binary probe finishes AFTER settings.json has already loaded.
+      binProc.finish(0, "", "")
+      compare(svc.cryptomatorPresent, true)
+      compare(svc.cryptomatorRows.length, 1)
+      compare(svc.cryptomatorRows[0].state, "locked")
+    }
   }
 }

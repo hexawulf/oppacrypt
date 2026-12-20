@@ -121,6 +121,7 @@ Item {
   }
 
   onBinaryFoundChanged: recomputeRows()
+  onPresentChanged: recomputeRows()
 
   function _launchDetached(argv) {
     if (typeof _launcherOverride === "function") {
@@ -196,7 +197,7 @@ Item {
   }
 
   function recomputeRows() {
-    if (!present) {
+    if (!binaryFound || !Array.isArray(settingsVaults) || settingsVaults.length === 0) {
       rows = []
       return
     }
