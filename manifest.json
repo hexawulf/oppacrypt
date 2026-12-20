@@ -26,6 +26,24 @@
       "encrypt"
     ],
     "allowMultiple": false,
-    "defaultSection": "right"
+    "defaultSection": "right",
+    "defaults": {
+      "closeOnLock": false,
+      "openFolder": false
+    },
+    "schema": [
+      {
+        "key": "closeOnLock",
+        "type": "boolean",
+        "label": "Close vaults on screen lock",
+        "defaultValue": false
+      },
+      {
+        "key": "openFolder",
+        "type": "boolean",
+        "label": "Open folder after unlock",
+        "defaultValue": false
+      }
+    ]
   }
 }
