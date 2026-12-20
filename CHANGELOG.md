@@ -6,6 +6,17 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-20
+
+Fixes from a security audit. Please also update `oppacrypt-cli` to 0.6.1.
+
+### Fixed
+- `closeOnLock` waited for an open password prompt: if the screen locked while
+  polkit asked for the admin password, the other vaults stayed open and nothing
+  said so. The prompt is now cancelled and the vaults are closed.
+- If Oppacrypt cannot check which vaults are open when the screen locks, a
+  notification says so.
+
 ## [1.0.0] - 2026-12-20
 
 Your Cryptomator vaults now appear in the panel next to your VeraCrypt-compatible

@@ -16,6 +16,15 @@ Item {
   signal started()
   signal exited(int exitCode)
 
+  // Like kill(2): a test decides in onSignal whether the process ends.
+  property var onSignal: null
+  property var signals: []
+  function signal(number) {
+    if (!_active) return
+    signals = signals.concat([number])
+    if (typeof onSignal === "function") onSignal(number)
+  }
+
   function write(data) {
     writtenStdin += String(data)
   }

@@ -94,6 +94,7 @@
   "validation.passwordMismatch": "Passwords do not match.",
   "notify.lockFailedTitle": "Oppacrypt",
   "notify.lockFailedBody": "Still open after the screen lock: %1",
+  "notify.lockCheckFailed": "Could not check which vaults are open after the screen lock.",
   "footer.keys": "↑↓/jk move · Enter open/close · a add · n new · Esc back",
   "cryptomator.section": "Cryptomator",
   "cryptomator.action.unlock": "Unlock",
