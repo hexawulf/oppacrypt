@@ -82,7 +82,7 @@ Item {
     unlockLabel = row.label
     unlockReadOnly = readOnly === true
     mode = "password"
-    Qt.callLater(function() { passwordPrompt.clearAndFocus() })
+    passwordPrompt.clearAndFocus()
   }
 
   function openAddMode() {
@@ -90,7 +90,7 @@ Item {
     if (service && typeof service.clearLastResult === "function") service.clearLastResult()
     menuRowIndex = -1
     mode = "add"
-    Qt.callLater(function() { addForm.resetAndFocus() })
+    addForm.resetAndFocus()
   }
 
   function openCreateMode() {
@@ -98,7 +98,7 @@ Item {
     if (service && typeof service.clearLastResult === "function") service.clearLastResult()
     menuRowIndex = -1
     mode = "create"
-    Qt.callLater(function() { createForm.resetAndFocus() })
+    createForm.resetAndFocus()
   }
 
   function handleEscape() {
@@ -133,8 +133,9 @@ Item {
   }
 
   function copyToClipboard(text) {
-    if (typeof copyCallback === "function") {
-      copyCallback(text)
+    let fn = root.copyCallback
+    if (typeof fn === "function") {
+      fn(text)
       return
     }
     Quickshell.execDetached(["wl-copy", "--", String(text)])
@@ -155,7 +156,7 @@ Item {
       if (exitCode === 0 && (action === "open" || action === "create")) {
         root.resetToList()
       } else if (focusPassword && root.mode === "password") {
-        Qt.callLater(function() { passwordPrompt.clearAndFocus() })
+        passwordPrompt.clearAndFocus()
       } else if (kind === "dismissed" && root.mode === "password") {
         passwordPrompt.clearField()
       }
@@ -196,7 +197,8 @@ Item {
         source: Qt.resolvedUrl("../assets/oppacrypt-128.png")
         Layout.preferredWidth: 36
         Layout.preferredHeight: 36
-        sourceSize: Qt.size(72, 72)
+        sourceSize.width: 72
+        sourceSize.height: 72
         fillMode: Image.PreserveAspectFit
         smooth: true
         focus: false
@@ -449,7 +451,8 @@ Item {
         Layout.alignment: Qt.AlignHCenter
         Layout.preferredWidth: 56
         Layout.preferredHeight: 56
-        sourceSize: Qt.size(112, 112)
+        sourceSize.width: 112
+        sourceSize.height: 112
         fillMode: Image.PreserveAspectFit
         smooth: true
         focus: false

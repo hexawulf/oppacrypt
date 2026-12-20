@@ -6,12 +6,20 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-echo "=== Node.js unit tests + coverage (lib/Model.js >= 95% lines, >= 90% branches) ==="
-node --test \
-  --experimental-test-coverage \
-  --test-coverage-lines=95 \
-  --test-coverage-branches=90 \
-  "$root/tests"/*.test.js
+echo "=== Node.js unit tests ==="
+if node --help 2>&1 | grep -q -- '--test-coverage-lines'; then
+  node --test \
+    --experimental-test-coverage \
+    --test-coverage-lines=95 \
+    --test-coverage-branches=90 \
+    "$root/tests"/*.test.js
+elif [[ "${REQUIRE_COVERAGE:-0}" == "1" ]]; then
+  echo "error: Node.js version $(node -v) lacks --test-coverage-lines (need Node >= 22.8)" >&2
+  exit 1
+else
+  echo "note: Node.js $(node -v) lacks --test-coverage-lines; running unit tests without coverage thresholds"
+  node --test "$root/tests"/*.test.js
+fi
 
 qml_test_runner="${QML_TEST_RUNNER:-}"
 if [[ -z "$qml_test_runner" ]]; then
