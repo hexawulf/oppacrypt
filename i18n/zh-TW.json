@@ -93,5 +93,21 @@
   "validation.passwordMismatch": "兩次輸入的密碼不相符。",
   "notify.lockFailedTitle": "Oppacrypt",
   "notify.lockFailedBody": "鎖定畫面後仍開啟：%1",
-  "footer.keys": "↑↓/jk 移動 · Enter 開啟/關閉 · a 新增 · n 建立 · Esc 返回"
+  "footer.keys": "↑↓/jk 移動 · Enter 開啟/關閉 · a 新增 · n 建立 · Esc 返回",
+  "cryptomator.section": "Cryptomator",
+  "cryptomator.action.unlock": "解鎖",
+  "cryptomator.action.lock": "鎖定",
+  "cryptomator.action.show": "在 Cryptomator 中顯示",
+  "cryptomator.action.changeLabel": "變更名稱標籤…",
+  "cryptomator.state.locked": "已鎖定",
+  "cryptomator.state.unlocked": "已解鎖",
+  "cryptomator.state.openNoLock": "已解鎖，請在 Cryptomator 中鎖定",
+  "cryptomator.state.attention": "處理中，或需要在 Cryptomator 中操作",
+  "cryptomator.state.unknownDuplicate": "狀態未知：有兩個保險庫使用相同名稱",
+  "cryptomator.state.unknown": "狀態未知",
+  "cryptomator.hint.tray": "請在 Cryptomator 設定中啟用系統匣圖示，即可從這裡鎖定。",
+  "cryptomator.stateChanged": "狀態已變更，請再試一次。",
+  "cryptomator.binaryMissing": "無法啟動 /usr/bin/cryptomator。",
+  "cryptomator.labelsDamaged": "無法讀取 cryptomator.json（%1）。請先修正或移開該檔案；Oppacrypt 不會覆寫損壞的檔案。",
+  "cryptomator.labelsSaveFailed": "無法儲存 Cryptomator 標籤，請檢查 ~/.config/oppacrypt 資料夾。"
 }

@@ -94,5 +94,21 @@
   "validation.passwordMismatch": "Die Passwörter stimmen nicht überein.",
   "notify.lockFailedTitle": "Oppacrypt",
   "notify.lockFailedBody": "Nach der Bildschirmsperre noch geöffnet: %1",
-  "footer.keys": "↑↓/jk bewegen · Enter öffnen/schließen · a hinzufügen · n neu · Esc zurück"
+  "footer.keys": "↑↓/jk bewegen · Enter öffnen/schließen · a hinzufügen · n neu · Esc zurück",
+  "cryptomator.section": "Cryptomator",
+  "cryptomator.action.unlock": "Entsperren",
+  "cryptomator.action.lock": "Sperren",
+  "cryptomator.action.show": "In Cryptomator anzeigen",
+  "cryptomator.action.changeLabel": "Bezeichnung ändern…",
+  "cryptomator.state.locked": "Gesperrt",
+  "cryptomator.state.unlocked": "Entsperrt",
+  "cryptomator.state.openNoLock": "Entsperrt. In Cryptomator sperren",
+  "cryptomator.state.attention": "Arbeitet oder erfordert Eingabe in Cryptomator",
+  "cryptomator.state.unknownDuplicate": "Status unbekannt: zwei Tresore haben denselben Namen",
+  "cryptomator.state.unknown": "Status unbekannt",
+  "cryptomator.hint.tray": "Aktiviere das Symbol in der Taskleiste in den Cryptomator-Einstellungen, um von hier zu sperren.",
+  "cryptomator.stateChanged": "Der Status hat sich geändert. Bitte erneut versuchen.",
+  "cryptomator.binaryMissing": "Cryptomator konnte unter /usr/bin/cryptomator nicht gestartet werden.",
+  "cryptomator.labelsDamaged": "cryptomator.json konnte nicht gelesen werden (%1). Korrigiere oder verschiebe die Datei vor Änderungen; Oppacrypt überschreibt sie nicht.",
+  "cryptomator.labelsSaveFailed": "Die Cryptomator-Bezeichnungen konnten nicht gespeichert werden. Prüfe den Ordner ~/.config/oppacrypt."
 }
