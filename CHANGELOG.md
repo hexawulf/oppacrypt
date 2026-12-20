@@ -14,6 +14,8 @@ and [Semantic Versioning](https://semver.org/).
   failed with "Job is not a type". All earlier versions have this error. If you
   update from one of them, run `omarchy restart shell` once: a running shell
   keeps the old code.
+- The path field says that the path needs a file name, and the messages for a
+  folder or an existing name say what to enter.
 - After a first install, polkit did not know the new policy until its next
   restart. Both setup commands now make polkit read it.
 

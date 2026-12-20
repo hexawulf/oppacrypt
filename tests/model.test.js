@@ -317,6 +317,7 @@ test('validateAddForm, parseSizeInput, validateCreateForm and configPathForEnv',
   assert.equal(Model.validateCreateForm({}).errorKey, 'validation.pathAbsolute');
   assert.equal(Model.validateCreateForm({ path: '/' + 'a'.repeat(4097) }).errorKey, 'validation.pathTooLong');
   assert.equal(Model.validateCreateForm({ path: '/home/alex/.vc' }).errorKey, 'validation.pathInvalidName');
+  assert.equal(Model.validateCreateForm({ path: '/home/alex/' }).errorKey, 'validation.pathNeedsFileName');
   assert.equal(Model.validateCreateForm({ path: '/home/alex/a.vc', exists: true }).errorKey, 'validation.pathExists');
   assert.equal(Model.validateCreateForm({ path: '/home/alex/a.vc', exists: false, sizeNum: '2', sizeUnit: 'MiB' }).errorKey, 'validation.sizeInvalid');
   assert.equal(Model.validateCreateForm({ path: '/home/alex/a.vc', exists: false, sizeNum: '16', sizeUnit: 'MiB', fsType: 'ntfs' }).errorKey, 'validation.fsInvalid');
