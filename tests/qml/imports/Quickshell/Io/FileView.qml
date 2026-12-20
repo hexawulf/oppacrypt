@@ -9,7 +9,7 @@ Item {
   property string _content: ""
 
   signal loaded()
-  signal loadFailed()
+  signal loadFailed(int error)
 
   function text() {
     return _content
@@ -22,7 +22,7 @@ Item {
       loaded()
     } else {
       _content = ""
-      loadFailed()
+      loadFailed(Quickshell.fileErrors[path] !== undefined ? Quickshell.fileErrors[path] : FileViewError.FileNotFound)
     }
   }
 }

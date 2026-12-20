@@ -25,7 +25,11 @@ Initial release of the Oppacrypt Omarchy shell plugin (`hexawulf.oppacrypt`).
 - Atomic mode-`0600` `${XDG_CONFIG_HOME:-$HOME/.config}/oppacrypt/vaults.json`
   with strict size/schema validation and no-overwrite protection for damaged
   files.
-- Zero idle timers and zero idle child processes while the panel is closed.
+- One status check at startup, then one whenever `/run/oppacrypt` changes, so
+  vaults opened or closed in a terminal are shown. No timers and no child
+  processes while nothing happens.
+- Optional closing of your vaults on screen lock, with a notification that
+  names every vault that stayed open.
 - Comprehensive Node.js coverage suite (`lib/Model.js`), stubbed QML test
   suite runnable on plain Ubuntu without Omarchy/Quickshell, offscreen
   dual-theme visual & WCAG contrast checks, real Quickshell E2E + canary

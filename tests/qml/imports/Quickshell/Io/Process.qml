@@ -30,6 +30,11 @@ Item {
 
   onRunningChanged: {
     if (running && !_active) {
+      if (Quickshell.missingPrograms.indexOf(command[0]) !== -1) {
+        // Real Quickshell: neither started nor exited, running just goes back.
+        running = false
+        return
+      }
       _active = true
       writtenStdin = ""
       var rec = {

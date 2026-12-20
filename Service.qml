@@ -1,11 +1,14 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Qt.labs.folderlistmodel
 import "lib/Model.js" as Model
 
 // Shared Oppacrypt service (one instance per Omarchy shell).
 // Owns all vault state, vaults.json persistence, and oppacrypt-cli processes.
-// Zero timers and zero child processes run while panelOpen is false.
+// Asks once at startup what is open, then only when /run/oppacrypt changes.
+// Zero timers and zero child processes run while nothing happens.
 Item {
   id: root
   visible: false
@@ -25,7 +28,8 @@ Item {
   property string _privLauncher: "pkexec"
   property string _configPathOverride: ""
   property int _uidOverride: -1
-  property bool _autoInit: false
+  property bool _autoInit: true
+  property string _runDirOverride: ""
 
   readonly property string _effectiveCli: _cliBinaryOverride !== "" ? _cliBinaryOverride : cliPath
   readonly property string _effectivePolicy: _policyPathOverride !== "" ? _policyPathOverride : policyPath
@@ -45,6 +49,7 @@ Item {
   property var configuredVaults: []
   property bool vaultsFileDamaged: false
   property string vaultsFileError: ""
+  property bool _vaultsLoaded: false
   property var openVaults: []
   property var vaultStatuses: []
   property var rows: []
@@ -66,13 +71,20 @@ Item {
   property string _pendingCreatePath: ""
   property string _pendingCreateLabel: ""
   property var _closeQueue: []
-  property var _closeBusyNames: []
+  property var _closeFailures: []
+  property bool _refreshAgain: false
+  property bool _lockClosePending: false
+  property string _lockNotice: ""
   property bool _closeAllForLock: false
   property bool _sessionLocked: false
   property var _existsCallback: null
 
   signal operationFinished(string action, int exitCode, string kind, bool focusPassword)
-  signal notificationRequested(string title, string body)
+  // A vault could not be closed on lock. There is one panel per monitor, so
+  // each asks takeLockNotice() and only the first gets the names.
+  signal notificationRequested()
+  // The panel content must forget every typed password now.
+  signal wipeRequested()
   signal vaultsChanged()
 
   function boolSetting(key, fallback) {
@@ -88,6 +100,7 @@ Item {
       probeAndRefresh()
     } else {
       clearTransientState()
+      wipeRequested()
     }
   }
 
@@ -117,7 +130,7 @@ Item {
     loadVaultsConfig()
     if (currentUid < 0 && _uidOverride < 0 && !uidProc.running) {
       uidProc.command = ["id", "-u"]
-      uidProc.running = true
+      uidProc.launch()
     }
     probeEnvironment()
   }
@@ -127,7 +140,7 @@ Item {
     policyCheckView.path = _effectivePolicy
     if (!versionProc.running) {
       versionProc.command = [_effectiveCli, "version"]
-      versionProc.running = true
+      versionProc.launch()
     }
   }
 
@@ -144,6 +157,7 @@ Item {
   }
 
   function applyVaultsText(raw) {
+    _vaultsLoaded = true
     if (raw === "" || raw === undefined || raw === null) {
       configuredVaults = []
       vaultsFileDamaged = false
@@ -166,7 +180,7 @@ Item {
   }
 
   function saveVaultsConfig(nextVaults) {
-    if (vaultsFileDamaged) return false
+    if (vaultsFileDamaged || !_vaultsLoaded) return false
     if (configPath === "") return false
     if (saveProc.running) return false
 
@@ -174,7 +188,6 @@ Item {
     var dir = slash > 0 ? configPath.slice(0, slash) : "/"
     var payload = Model.serializeVaultsJson(nextVaults)
     saveProc.payload = payload
-    saveProc.nextVaults = nextVaults
     saveProc.command = [
       "sh", "-c",
       'umask 077 && mkdir -p "$1" && tmp="$1/.vaults.json.tmp.$$" && cat > "$tmp" && chmod 0600 "$tmp" && mv -f "$tmp" "$2"',
@@ -183,21 +196,38 @@ Item {
       configPath
     ]
     saveProc.stdinEnabled = true
-    saveProc.running = true
+    saveProc.launch()
     return true
   }
 
   function refreshStatus() {
     if (!cliFound || setupInfo.needed) return
-    if (statusProc.running) return
+    if (statusProc.running) {
+      _refreshAgain = true
+      return
+    }
     var paths = []
     for (let i = 0; i < configuredVaults.length; i++) {
       paths.push(configuredVaults[i].path)
     }
     refreshing = true
-    statusError = ""
     statusProc.command = Model.buildStatusArgv(paths, _effectiveCli)
-    statusProc.running = true
+    statusProc.launch()
+  }
+
+  function _statusDone(error) {
+    refreshing = false
+    statusError = error
+    if (_refreshAgain) {
+      _refreshAgain = false
+      refreshStatus()
+      return
+    }
+    // Close on lock with fresh knowledge, or with the last one if status failed.
+    if (_lockClosePending && !busy) {
+      _lockClosePending = false
+      closeAllOwnedVaults(true)
+    }
   }
 
   function addVault(path, label, readOnly) {
@@ -205,10 +235,12 @@ Item {
     var v = Model.validateAddForm(path, label, configuredVaults)
     if (!v.ok) return v
     var next = configuredVaults.concat([{ path: v.path, label: v.label, readOnly: readOnly === true }])
-    if (!saveVaultsConfig(next)) {
-      return { ok: false, errorKey: "result.other" }
-    }
+    var before = configuredVaults
     configuredVaults = next
+    if (!saveVaultsConfig(next)) {
+      configuredVaults = before
+      return { ok: false, errorKey: "vaults.saveFailed" }
+    }
     recomputeRows()
     refreshStatus()
     return { ok: true, errorKey: "" }
@@ -227,8 +259,12 @@ Item {
       }
     }
     if (!removed) return false
-    if (!saveVaultsConfig(next)) return false
+    var before = configuredVaults
     configuredVaults = next
+    if (!saveVaultsConfig(next)) {
+      configuredVaults = before
+      return false
+    }
     recomputeRows()
     refreshStatus()
     return true
@@ -274,7 +310,7 @@ Item {
     lastResult = null
     privProc.command = argv
     privProc.stdinEnabled = true
-    privProc.running = true
+    privProc.launch()
     return true
   }
 
@@ -296,7 +332,7 @@ Item {
     lastResult = null
     privProc.command = argv
     privProc.stdinEnabled = false
-    privProc.running = true
+    privProc.launch()
     return true
   }
 
@@ -313,7 +349,7 @@ Item {
     }
     if (targets.length === 0) return true
     _closeQueue = targets.slice(1)
-    _closeBusyNames = []
+    _closeFailures = []
     _closeAllForLock = forLock === true
     return _startQueuedClose(targets[0])
   }
@@ -323,6 +359,7 @@ Item {
     try {
       argv = Model.buildCloseArgv(target, _privLauncher, _effectiveCli)
     } catch (e) {
+      _closeFailures = _closeFailures.concat([{ name: target, code: 1, detail: "" }])
       _finishCloseAll()
       return false
     }
@@ -334,35 +371,41 @@ Item {
     lastResult = null
     privProc.command = argv
     privProc.stdinEnabled = false
-    privProc.running = true
+    privProc.launch()
     return true
   }
 
   function _finishCloseAll() {
-    var busyNames = _closeBusyNames.slice(0)
+    var failures = _closeFailures
     var wasLock = _closeAllForLock
     _closeQueue = []
-    _closeBusyNames = []
+    _closeFailures = []
     _closeAllForLock = false
     busy = false
     activeOp = ""
     activeTarget = ""
     awaitingPolkit = false
-    if (busyNames.length > 0) {
-      let joined = Model.neutralizeMarkup(busyNames.join(", "))
-      if (wasLock) {
-        notificationRequested("Oppacrypt", "Could not close busy vault on lock: " + joined)
+    if (failures.length > 0) {
+      // Busy is the harmless reason; show any other one first.
+      let worst = failures[0]
+      for (let i = 0; i < failures.length; i++) {
+        if (failures[i].code !== 4) { worst = failures[i]; break }
       }
+      let mapped = Model.mapExitCode("close", worst.code, worst.detail)
       lastResult = {
         action: "close-all",
-        exitCode: 4,
-        kind: "busy",
-        neutral: false,
+        exitCode: worst.code,
+        kind: mapped.kind,
+        neutral: mapped.neutral,
         focusPassword: false,
-        messageKey: "result.busy",
-        detail: busyNames.join(", ")
+        messageKey: mapped.messageKey,
+        detail: mapped.detail
       }
-      operationFinished("close-all", 4, "busy", false)
+      if (wasLock) {
+        _lockNotice = failures.map(function(f) { return f.name }).join(", ")
+        notificationRequested()
+      }
+      operationFinished("close-all", worst.code, mapped.kind, false)
     } else {
       lastResult = {
         action: "close-all",
@@ -376,6 +419,12 @@ Item {
       operationFinished("close-all", 0, "ok", false)
     }
     refreshStatus()
+  }
+
+  function takeLockNotice() {
+    var names = _lockNotice
+    _lockNotice = ""
+    return names
   }
 
   function createVault(path, sizeArg, fsType, password, addToList, label) {
@@ -407,7 +456,7 @@ Item {
     lastResult = null
     privProc.command = argv
     privProc.stdinEnabled = true
-    privProc.running = true
+    privProc.launch()
     return true
   }
 
@@ -419,7 +468,7 @@ Item {
     _existsCallback = callback
     if (existsProc.running) existsProc.running = false
     existsProc.command = ["test", "-e", path]
-    existsProc.running = true
+    existsProc.launch()
   }
 
   function openFolderFor(mountpoint) {
@@ -440,12 +489,18 @@ Item {
     var nowLocked = locked === true
     if (nowLocked === _sessionLocked) return
     _sessionLocked = nowLocked
-    // Always wipe any in-flight password on lock; unlock does nothing.
+    // Always wipe every password on lock. Unlocking only cancels a close that
+    // has not started, so it cannot hit a vault opened after the lock.
     if (nowLocked) {
       clearTransientState()
-      if (closeOnLock && openVaults.length > 0) {
-        closeAllOwnedVaults(true)
+      wipeRequested()
+      if (closeOnLock && cliFound && !setupInfo.needed) {
+        // Ask first what is open. While an operation runs, its end asks again.
+        _lockClosePending = true
+        refreshStatus()
       }
+    } else {
+      _lockClosePending = false
     }
   }
 
@@ -467,6 +522,49 @@ Item {
     onTriggered: root.refreshStatus()
   }
 
+  // The CLI keeps one file per open vault in /run/oppacrypt. The directory
+  // appears with the first open after a boot, and a missing one cannot be
+  // watched, so /run is watched for it. No timer, no process.
+  FolderListModel {
+    id: runWatch
+    folder: "file://" + (root._runDirOverride !== "" ? root._runDirOverride : "/run")
+    nameFilters: ["oppacrypt"]
+    showFiles: false
+    onCountChanged: root._stateChanged()
+  }
+
+  Loader {
+    active: root._autoInit && runWatch.count > 0
+    sourceComponent: FolderListModel {
+      folder: runWatch.folder + "/oppacrypt"
+      nameFilters: ["*.json"]
+      showDirs: false
+      onCountChanged: root._stateChanged()
+    }
+  }
+
+  function _stateChanged() {
+    // An operation of our own refreshes when it ends.
+    if (_autoInit && probed && !busy) refreshStatus()
+  }
+
+  // Quickshell never emits exited for a program it could not start; it only
+  // takes running back. Without this, a missing program would wait forever.
+  component Job: Process {
+    property bool _launched: false
+    signal failedToStart()
+    function launch() {
+      _launched = true
+      running = true
+    }
+    onStarted: _launched = false
+    onRunningChanged: {
+      if (running || !_launched) return
+      _launched = false
+      failedToStart()
+    }
+  }
+
   FileView {
     id: policyCheckView
     path: ""
@@ -482,16 +580,19 @@ Item {
     id: vaultsFileView
     path: ""
     onLoaded: root.applyVaultsText(text())
-    onLoadFailed: {
-      // Missing vaults.json is normal on first run; treat as empty list.
+    onLoadFailed: function(error) {
+      // A missing vaults.json is normal on first run. Any other failure means
+      // there is a list we cannot see, and saving would destroy it.
+      var missing = error === FileViewError.FileNotFound
+      root._vaultsLoaded = missing
       root.configuredVaults = []
-      root.vaultsFileDamaged = false
-      root.vaultsFileError = ""
+      root.vaultsFileDamaged = !missing
+      root.vaultsFileError = missing ? "" : "unreadable"
       root.recomputeRows()
     }
   }
 
-  Process {
+  Job {
     id: uidProc
     stdout: StdioCollector { id: uidOut; waitForEnd: true }
     onExited: function(exitCode) {
@@ -505,9 +606,14 @@ Item {
     }
   }
 
-  Process {
+  Job {
     id: versionProc
     stdout: StdioCollector { id: versionOut; waitForEnd: true }
+    onFailedToStart: {
+      root.cliFound = false
+      root.cliVersion = ""
+      root.probed = true
+    }
     onExited: function(exitCode) {
       if (exitCode === 0) {
         let v = Model.parseVersionOutput(String(versionOut.text || ""))
@@ -524,22 +630,21 @@ Item {
     }
   }
 
-  Process {
+  Job {
     id: statusProc
     stdout: StdioCollector { id: statusOut; waitForEnd: true }
     stderr: StdioCollector { id: statusErr; waitForEnd: true }
+    onFailedToStart: root._statusDone("oppacrypt-cli could not start")
     onExited: function(exitCode) {
-      root.refreshing = false
       if (exitCode !== 0) {
-        root.statusError = Model.sanitizeText(String(statusErr.text || "")) || ("status exit " + exitCode)
+        root._statusDone(Model.sanitizeText(String(statusErr.text || "")).slice(0, 240) || ("status exit " + exitCode))
         return
       }
       var parsed = Model.parseStatusJson(String(statusOut.text || ""))
       if (!parsed.ok) {
-        root.statusError = parsed.error
+        root._statusDone(parsed.error)
         return
       }
-      root.statusError = ""
       root.openVaults = parsed.data.open
       root.vaultStatuses = parsed.data.vaults
       root.recomputeRows()
@@ -548,25 +653,41 @@ Item {
         root._openFolderAfterStatus = ""
         root._openFolderForTarget(target)
       }
+      root._statusDone("")
     }
   }
   property string _openFolderAfterStatus: ""
 
-  Process {
+  Job {
     id: saveProc
     property string payload: ""
-    property var nextVaults: []
+    function failed() {
+      payload = ""
+      root.lastResult = {
+        action: "save",
+        exitCode: 1,
+        kind: "error",
+        neutral: false,
+        focusPassword: false,
+        messageKey: "vaults.saveFailed",
+        detail: ""
+      }
+      // Show what is really on disk again.
+      root.loadVaultsConfig()
+    }
+    onFailedToStart: failed()
     onStarted: {
       write(payload)
       payload = ""
       stdinEnabled = false
     }
-    onExited: {
+    onExited: function(exitCode) {
       payload = ""
+      if (exitCode !== 0) failed()
     }
   }
 
-  Process {
+  Job {
     id: existsProc
     onExited: function(exitCode) {
       var cb = root._existsCallback
@@ -577,7 +698,7 @@ Item {
 
   // Privileged CLI execution (open, close, create).
   // Password travels exclusively over stdin and is cleared immediately on start and exit.
-  Process {
+  Job {
     id: privProc
     stdout: StdioCollector { id: privOut; waitForEnd: true }
     stderr: StdioCollector { id: privErr; waitForEnd: true }
@@ -588,15 +709,18 @@ Item {
       }
       stdinEnabled = false
     }
-    onExited: function(exitCode) {
+    // Same meaning as pkexec's own 127: it could not run.
+    onFailedToStart: ended(127, "")
+    onExited: function(exitCode) { ended(exitCode, String(privErr.text || "")) }
+
+    function ended(exitCode, stderrText) {
       root._secret = ""
       var op = root.activeOp
       var target = root.activeTarget
-      var stderrText = String(privErr.text || "")
 
       if (op === "close-all") {
-        if (exitCode === 4) {
-          root._closeBusyNames = root._closeBusyNames.concat([target])
+        if (exitCode !== 0) {
+          root._closeFailures = root._closeFailures.concat([{ name: target, code: exitCode, detail: stderrText }])
         }
         if (root._closeQueue.length > 0) {
           let nextTarget = root._closeQueue[0]

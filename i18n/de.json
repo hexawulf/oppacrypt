@@ -24,6 +24,7 @@
   "setup.missingPolicy": "Die polkit-Richtlinie wurde unter /usr/local/share/polkit-1/actions/dev.0xwulf.oppacrypt.policy nicht gefunden. Installiere sie mit:",
   "setup.hint": "Führe den Befehl in einem Terminal aus und klicke dann auf Aktualisieren.",
   "vaults.damaged": "vaults.json konnte nicht gelesen werden (%1). Korrigiere oder verschiebe die Datei vor Änderungen; Oppacrypt überschreibt sie nicht.",
+  "vaults.saveFailed": "Die Tresorliste konnte nicht gespeichert werden. Prüfe den Ordner ~/.config/oppacrypt.",
   "vaults.section.open": "Geöffnet",
   "vaults.section.configured": "Tresore",
   "row.open": "Öffnen",
@@ -57,8 +58,10 @@
   "result.dismissed": "Autorisierung abgebrochen.",
   "result.notAuthorized": "Autorisierung fehlgeschlagen oder oppacrypt-cli konnte nicht gestartet werden. Prüfe die polkit-Richtlinie.",
   "result.busy": "Der Tresor ist belegt — schließe offene Dateien oder Terminals im Ordner und versuche es erneut.",
+  "result.busyOpen": "Dieser Tresor ist bereits geöffnet, oder ein anderer geöffneter Tresor hat denselben Namen.",
   "result.other": "Vorgang fehlgeschlagen: %1",
   "result.busyOp": "Ein anderer Tresor-Vorgang läuft bereits.",
+  "result.statusFailed": "Der Tresorstatus konnte nicht gelesen werden, die Liste ist eventuell veraltet: %1",
   "add.title": "Vorhandenen Tresor hinzufügen",
   "add.pathLabel": "Pfad zur Tresordatei",
   "add.pathPlaceholder": "/home/alex/vaults/keys.vc",
@@ -89,7 +92,7 @@
   "validation.passwordEmpty": "Gib ein Passwort ein.",
   "validation.passwordTooLong": "Das Passwort darf höchstens 128 UTF-8-Bytes lang sein.",
   "validation.passwordMismatch": "Die Passwörter stimmen nicht überein.",
-  "notify.lockBusyTitle": "Oppacrypt",
-  "notify.lockBusyBody": "Belegter Tresor konnte beim Sperren nicht geschlossen werden: %1",
+  "notify.lockFailedTitle": "Oppacrypt",
+  "notify.lockFailedBody": "Nach der Bildschirmsperre noch geöffnet: %1",
   "footer.keys": "↑↓/jk bewegen · Enter öffnen/schließen · a hinzufügen · n neu · Esc zurück"
 }

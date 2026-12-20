@@ -20,23 +20,28 @@ Panel {
   readonly property var sharedService: bar && bar.shell && typeof bar.shell.serviceFor === "function"
     ? bar.shell.serviceFor(moduleName) : null
   readonly property var service: sharedService || localService
-  readonly property bool sessionLocked: !!(bar && bar.shell && bar.shell.sessionLocked === true)
+  // From the bar: bar.shell only carries the lock state for whole-bar plugins.
+  readonly property var barHost: bar
+  readonly property bool sessionLocked: !!(barHost && barHost.sessionLocked === true)
 
-  function syncServiceState() {
-    if (!service) return
-    service.settings = settings || {}
-    service.panelOpen = root.opened
+  function syncSettings() {
+    if (service) service.settings = settings || {}
   }
 
-  onSettingsChanged: syncServiceState()
-  onOpenedChanged: syncServiceState()
-  onServiceChanged: syncServiceState()
+  // Every monitor has its own bar and panel but they share one service, so a
+  // closed panel must not report "closed" unless it was the open one.
+  onSettingsChanged: syncSettings()
+  onOpenedChanged: if (service) service.panelOpen = root.opened
+  onServiceChanged: {
+    syncSettings()
+    if (service && root.opened) service.panelOpen = true
+  }
   onSessionLockedChanged: {
     if (service && typeof service.handleSessionLockedChanged === "function") {
       service.handleSessionLockedChanged(sessionLocked)
     }
   }
-  Component.onCompleted: syncServiceState()
+  Component.onCompleted: syncSettings()
 
   Commons.Translations {
     id: strings
@@ -46,17 +51,19 @@ Panel {
   // Fallback service if loaded in a host without serviceFor() support.
   Service {
     id: localService
+    _autoInit: false
   }
 
   Connections {
     target: root.service
-    function onNotificationRequested(title, body) {
-      if (root.bar) {
-        // Values are already stripped of control/bidi chars and markup-neutralized.
-        let t = Model.neutralizeMarkup(title)
-        let b = Model.neutralizeMarkup(body)
-        Quickshell.execDetached(["omarchy-notification-send", t, b])
-      }
+    function onNotificationRequested() {
+      var names = root.service.takeLockNotice()
+      if (names === "") return
+      Quickshell.execDetached([
+        "omarchy-notification-send",
+        Model.neutralizeMarkup(strings.t("notify.lockFailedTitle")),
+        Model.neutralizeMarkup(strings.t("notify.lockFailedBody").arg(names))
+      ])
     }
   }
 

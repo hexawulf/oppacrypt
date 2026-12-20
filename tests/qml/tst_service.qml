@@ -18,7 +18,9 @@ TestCase {
     if (o.files) Quickshell.fileContents = o.files
     if (o.handler) Quickshell.processHandler = o.handler
     return createTemporaryObject(serviceComp, tc, {
-      _uidOverride: o.uid !== undefined ? o.uid : 1000
+      _uidOverride: o.uid !== undefined ? o.uid : 1000,
+      _autoInit: false,
+      _runDirOverride: "/nonexistent"
     })
   }
 

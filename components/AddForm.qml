@@ -14,6 +14,7 @@ ColumnLayout {
 
   property bool readOnlyDefault: false
   property string errorMessage: ""
+  readonly property Item inputItem: pathField
 
   signal submitted()
   signal cancelled()

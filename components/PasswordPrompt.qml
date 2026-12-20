@@ -21,6 +21,7 @@ ColumnLayout {
   property bool revealed: false
 
   readonly property bool inputActiveFocus: passwordField.activeFocus
+  readonly property Item inputItem: passwordField
 
   signal submitted(string password)
   signal cancelled()

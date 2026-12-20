@@ -7,6 +7,8 @@ QtObject {
   property var processHandler: null
   property var startedProcesses: []
   property var fileContents: ({})
+  property var fileErrors: ({})
+  property var missingPrograms: []
 
   function reset() {
     envMap = { "HOME": "/home/alex", "XDG_CONFIG_HOME": "" }
@@ -14,6 +16,8 @@ QtObject {
     processHandler = null
     startedProcesses = []
     fileContents = {}
+    fileErrors = {}
+    missingPrograms = []
   }
 
   function env(key) {

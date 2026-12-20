@@ -37,7 +37,9 @@ TestCase {
     }
     var svc = createTemporaryObject(serviceComp, tc, {
       settings: settingsObj || {},
-      _uidOverride: 1000
+      _uidOverride: 1000,
+      _autoInit: false,
+      _runDirOverride: "/nonexistent"
     })
     svc.probeEnvironment()
     return svc
@@ -91,8 +93,8 @@ TestCase {
         return { exitCode: 0 }
       }
     )
-    svc.notificationRequested.connect(function(title, body) {
-      notifications.push({ title: title, body: body })
+    svc.notificationRequested.connect(function() {
+      notifications.push(svc.takeLockNotice())
     })
 
     svc.handleSessionLockedChanged(true)
@@ -102,7 +104,7 @@ TestCase {
     compare(closedAttempts[1], "busyv")
     // Busy vault stays open and produces a notification.
     compare(notifications.length, 1)
-    verify(notifications[0].body.indexOf("busyv") !== -1)
+    verify(notifications[0] === "busyv")
 
     // Unlock does nothing.
     var procsBefore = Quickshell.startedProcesses.length

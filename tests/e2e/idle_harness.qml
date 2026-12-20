@@ -1,56 +1,63 @@
 import QtQuick
 import Quickshell
 
-// Measures idle resource usage of Service.qml while panelOpen is false for 60 s.
+// Runs Service.qml in real Quickshell with the panel closed, as after a shell
+// start. First it must settle and then do nothing for IDLE_MS. After that the
+// script changes the run directory, and the service must notice by itself.
 Scope {
   id: root
 
   readonly property int durationMs: parseInt(Quickshell.env("IDLE_MS") || "60000", 10)
-  property int ticks: 0
+  property int timersFound: 0
   property int activeTimersObserved: 0
-  property int procCountObserved: 0
+  property bool measuring: false
+  property bool done: false
 
   Service {
     id: svc
-    panelOpen: false
-    _autoInit: false
+    _uidOverride: 1000
+    _cliBinaryOverride: Quickshell.env("IDLE_CLI")
+    _policyPathOverride: Quickshell.env("IDLE_POLICY")
+    _configPathOverride: Quickshell.env("IDLE_CONFIG")
+    _runDirOverride: Quickshell.env("IDLE_RUN_DIR")
+    onOpenCountChanged: console.log("OPEN_COUNT " + openCount)
   }
 
-  function countActiveTimers(obj) {
-    let count = 0
-    if (!obj || !obj.resources) return 0
-    for (let i = 0; i < obj.resources.length; i++) {
-      let r = obj.resources[i]
-      if (r && r.toString().indexOf("QQuickTimer") !== -1 && r.running === true) {
-        count++
-      }
+  function sampleTimers() {
+    let found = 0
+    for (let i = 0; i < svc.resources.length; i++) {
+      let r = svc.resources[i]
+      if (!r || r.toString().indexOf("QQmlTimer") === -1) continue
+      found++
+      if (r.running === true) activeTimersObserved++
     }
-    return count
+    timersFound = found
   }
 
-  // Note: this harness timer belongs to the test harness, NOT Service.qml.
+  // These timers belong to the harness, not to Service.qml.
   Timer {
-    id: sampleTimer
-    interval: 5000
+    interval: 100
     repeat: true
-    running: true
+    running: !root.measuring && !root.done
     onTriggered: {
-      root.ticks++
-      let t = root.countActiveTimers(svc)
-      if (t > root.activeTimersObserved) root.activeTimersObserved = t
-      console.log("IDLE_SAMPLE tick=" + root.ticks + " serviceActiveTimers=" + t + " busy=" + svc.busy + " refreshing=" + svc.refreshing)
+      if (!svc.probed || svc.refreshing || svc.needsSetup) return
+      root.measuring = true
+      console.log("IDLE_BEGIN")
     }
   }
-
   Timer {
-    id: doneTimer
+    interval: 250
+    repeat: true
+    running: root.measuring
+    onTriggered: root.sampleTimers()
+  }
+  Timer {
     interval: root.durationMs
-    running: true
+    running: root.measuring
     onTriggered: {
-      let t = root.countActiveTimers(svc)
-      if (t > root.activeTimersObserved) root.activeTimersObserved = t
-      console.log("IDLE_SUMMARY durationMs=" + root.durationMs + " serviceActiveTimers=" + root.activeTimersObserved + " serviceBusy=" + svc.busy + " serviceRefreshing=" + svc.refreshing)
-      Qt.exit(root.activeTimersObserved === 0 ? 0 : 1)
+      root.measuring = false
+      root.done = true
+      console.log("IDLE_SUMMARY durationMs=" + root.durationMs + " serviceTimers=" + root.timersFound + " serviceActiveTimers=" + root.activeTimersObserved)
     }
   }
 }

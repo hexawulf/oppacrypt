@@ -23,6 +23,7 @@
   "setup.missingPolicy": "在 /usr/local/share/polkit-1/actions/dev.0xwulf.oppacrypt.policy 找不到 polkit 原則。請執行以下指令安裝：",
   "setup.hint": "請在終端機執行上述指令，完成後按下「重新整理」。",
   "vaults.damaged": "無法讀取 vaults.json（%1）。請先修正或移開該檔案；Oppacrypt 不會覆寫損壞的檔案。",
+  "vaults.saveFailed": "無法儲存保險庫清單，請檢查 ~/.config/oppacrypt 資料夾。",
   "vaults.section.open": "已開啟",
   "vaults.section.configured": "保險庫",
   "row.open": "開啟",
@@ -56,8 +57,10 @@
   "result.dismissed": "已取消授權。",
   "result.notAuthorized": "授權失敗或無法執行 oppacrypt-cli，請檢查 polkit 原則。",
   "result.busy": "保險庫正在使用中 — 請關閉資料夾內開啟的檔案或終端機後再試。",
+  "result.busyOpen": "此保險庫已開啟，或另一個已開啟的保險庫使用相同名稱。",
   "result.other": "操作失敗：%1",
   "result.busyOp": "另一個保險庫操作正在執行中。",
+  "result.statusFailed": "無法讀取保險庫狀態，此清單可能不是最新的：%1",
   "add.title": "新增現有保險庫",
   "add.pathLabel": "保險庫檔案路徑",
   "add.pathPlaceholder": "/home/alex/vaults/keys.vc",
@@ -88,7 +91,7 @@
   "validation.passwordEmpty": "請輸入密碼。",
   "validation.passwordTooLong": "密碼長度不得超過 128 UTF-8 位元組。",
   "validation.passwordMismatch": "兩次輸入的密碼不相符。",
-  "notify.lockBusyTitle": "Oppacrypt",
-  "notify.lockBusyBody": "鎖定畫面時無法關閉使用中的保險庫：%1",
+  "notify.lockFailedTitle": "Oppacrypt",
+  "notify.lockFailedBody": "鎖定畫面後仍開啟：%1",
   "footer.keys": "↑↓/jk 移動 · Enter 開啟/關閉 · a 新增 · n 建立 · Esc 返回"
 }

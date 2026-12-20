@@ -38,6 +38,7 @@ jobs:
             qml6-module-qtquick-templates \
             qml6-module-qtquick-window \
             qml6-module-qttest \
+            qml6-module-qt-labs-folderlistmodel \
             qt6-qpa-plugins \
             libgl1 \
             libegl1

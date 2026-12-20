@@ -35,9 +35,11 @@ Item {
       property string activeTarget: ""
       property bool awaitingPolkit: false
       property var lastResult: null
+    property string statusError: ""
 
       property var calls: []
       signal operationFinished(string action, int exitCode, string kind, bool focusPassword)
+    signal wipeRequested()
 
       function clearLastResult() { lastResult = null }
       function probeAndRefresh() { calls = calls.concat([["refresh"]]) }

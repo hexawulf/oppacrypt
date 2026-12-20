@@ -24,6 +24,7 @@
   "setup.missingPolicy": "The polkit policy was not found at /usr/local/share/polkit-1/actions/dev.0xwulf.oppacrypt.policy. Install it with:",
   "setup.hint": "Run the command in a terminal, then press Refresh.",
   "vaults.damaged": "Could not read vaults.json (%1). Fix or move the file before changing the list; Oppacrypt will not overwrite it.",
+  "vaults.saveFailed": "The vault list could not be saved. Check the folder ~/.config/oppacrypt.",
   "vaults.section.open": "Open",
   "vaults.section.configured": "Vaults",
   "row.open": "Open",
@@ -57,8 +58,10 @@
   "result.dismissed": "Authorization was cancelled.",
   "result.notAuthorized": "Authorization failed or oppacrypt-cli could not run. Check the polkit policy.",
   "result.busy": "The vault is busy — close open files or terminals using its folder and try again.",
+  "result.busyOpen": "This vault is already open, or another open vault uses the same name.",
   "result.other": "Operation failed: %1",
   "result.busyOp": "Another vault operation is already running.",
+  "result.statusFailed": "The vault status could not be read, so this list may be out of date: %1",
   "add.title": "Add an existing vault",
   "add.pathLabel": "Vault file path",
   "add.pathPlaceholder": "/home/alex/vaults/keys.vc",
@@ -89,7 +92,7 @@
   "validation.passwordEmpty": "Enter a password.",
   "validation.passwordTooLong": "Password must be at most 128 UTF-8 bytes.",
   "validation.passwordMismatch": "Passwords do not match.",
-  "notify.lockBusyTitle": "Oppacrypt",
-  "notify.lockBusyBody": "Could not close busy vault on lock: %1",
+  "notify.lockFailedTitle": "Oppacrypt",
+  "notify.lockFailedBody": "Still open after the screen lock: %1",
   "footer.keys": "↑↓/jk move · Enter open/close · a add · n new · Esc back"
 }

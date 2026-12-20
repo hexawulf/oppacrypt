@@ -33,12 +33,14 @@ Item {
         property string activeTarget: ""
         property bool awaitingPolkit: false
         property var lastResult: null
+    property string statusError: ""
 
         property var existingPaths: ({ "/home/alex/vaults/taken.vc": true })
         property var added: []
         property var created: []
 
         signal operationFinished(string action, int exitCode, string kind, bool focusPassword)
+    signal wipeRequested()
 
         function clearLastResult() { lastResult = null }
         function addVault(path, label, ro) {

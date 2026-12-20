@@ -19,6 +19,8 @@ ColumnLayout {
   property bool revealed: false
   property bool checkingPath: false
   property string errorMessage: ""
+  // After a failed attempt the path is still there and the passwords are not.
+  readonly property Item inputItem: pathField.text === "" ? pathField : pwField1
 
   readonly property bool showWeakWarning: pwField1.text.length > 0 && pwField1.text.length < Model.PASSWORD_ADVISORY_MIN_CHARS
 

@@ -27,7 +27,7 @@ Oppacrypt is the desktop face for [`oppacrypt-cli`](https://github.com/hexawulf/
 
 - **Bar icon:** a teal (`#008F8B`) padlock drawn in native QML shapes — shackle closed when all vaults are closed, shackle clearly open when at least one vault is open.
 - **Vault management:** list configured vaults, add existing vaults, remove entries from the list (never deletes vault files on disk), open read-write or read-only, close, close all, open mounted folders, and create new fixed-size `exFAT` or `ext4` vaults.
-- **Zero idle overhead:** zero timers and zero child processes while the panel is closed.
+- **Always current, idle when nothing happens:** the plugin asks `oppacrypt-cli` once at startup and then only when `/run/oppacrypt` changes, so vaults opened or closed in a terminal show up too. No timers and no child processes run in between.
 
 ## Requirements
 
@@ -80,7 +80,7 @@ Configured in `~/.config/omarchy/shell.json` under `hexawulf.oppacrypt`:
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
-| `closeOnLock` | boolean | `false` | Close your open vaults when the screen locks. Busy vaults stay open and trigger a notification. |
+| `closeOnLock` | boolean | `false` | Close your open vaults when the screen locks. Vaults that cannot be closed, for example because a file is still open, stay open and trigger a notification. |
 | `openFolder` | boolean | `false` | Open the vault's folder automatically after unlocking. Off by default because an open file manager keeps the vault busy and blocks closing. |
 
 The CLI path (`/usr/local/bin/oppacrypt-cli`) is fixed and is **not** a user setting.

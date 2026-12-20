@@ -13,7 +13,11 @@ Item {
   id: root
 
   required property var service
-  property alias keyTarget: keyCatcher
+  // KeyboardPanel focuses this on open and when polkit's window is gone.
+  readonly property Item keyTarget: mode === "password" ? passwordPrompt.inputItem
+    : mode === "add" ? addForm.inputItem
+    : mode === "create" ? createForm.inputItem
+    : keyCatcher
   // list | password | add | create
   property string mode: "list"
   property int selectedIndex: 0
@@ -161,6 +165,8 @@ Item {
         passwordPrompt.clearField()
       }
     }
+    // Panel closed or screen locked. The content outlives both.
+    function onWipeRequested() { root.resetToList() }
   }
 
   PanelKeyCatcher {
@@ -278,10 +284,30 @@ Item {
       }
     }
 
-    // Operation feedback banner (in list mode; password prompt renders its own inline banner).
+    // The list below may be out of date when the CLI could not be asked.
+    BorderSurface {
+      objectName: "statusErrorBanner"
+      visible: root.mode === "list" && !root.needsSetup && !!(root.service && root.service.statusError)
+      Layout.fillWidth: true
+      implicitHeight: stText.implicitHeight + Style.space(10)
+      radius: Style.cornerRadius
+      color: Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.16)
+      borderSpec: Border.flat(Commons.Color.urgent, 1)
+
+      PlainText {
+        id: stText
+        anchors.fill: parent
+        anchors.margins: Style.space(5)
+        text: tr.t("result.statusFailed").arg(Model.sanitizeText(root.service ? root.service.statusError : ""))
+        font.pixelSize: Style.font.caption
+        wrapMode: Text.WordWrap
+      }
+    }
+
+    // Operation feedback banner (the password prompt renders its own).
     BorderSurface {
       objectName: "resultBanner"
-      visible: root.mode === "list" && !root.isBusy && !!(root.service && root.service.lastResult && root.service.lastResult.messageKey)
+      visible: (root.mode === "list" || root.mode === "create") && !root.isBusy && !!(root.service && root.service.lastResult && root.service.lastResult.messageKey)
       Layout.fillWidth: true
       implicitHeight: resText.implicitHeight + Style.space(10)
       radius: Style.cornerRadius
@@ -344,10 +370,10 @@ Item {
               anchors.topMargin: -1
             }
             RotationAnimation on rotation {
-              running: root.isBusy
+              running: root.isBusy && Style.duration(900) > 0
               from: 0
               to: 360
-              duration: Style.duration(900) > 0 ? Style.duration(900) : 900
+              duration: 900
               loops: Animation.Infinite
             }
           }

@@ -27,7 +27,9 @@ VAULT_NAME="octest-plugin-e2e"
 VAULT_PATH="${VAULT_DIR}/${VAULT_NAME}.vc"
 MOUNTPOINT="${REAL_HOME}/Oppacrypt/${VAULT_NAME}"
 POLICY_FILE="$WORK/fake.policy"
-CANARY_PW="octest-canary-9f3c7e1a-secret"
+CANARY_PW="${E2E_PASSWORD:-octest-canary-9f3c7e1a-secret}"
+# The launcher records its environment, so the password must not be in ours.
+unset E2E_PASSWORD
 
 cleanup() {
   rm -f "$VAULT_PATH"
