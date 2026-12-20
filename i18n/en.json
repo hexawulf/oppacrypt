@@ -94,5 +94,21 @@
   "validation.passwordMismatch": "Passwords do not match.",
   "notify.lockFailedTitle": "Oppacrypt",
   "notify.lockFailedBody": "Still open after the screen lock: %1",
-  "footer.keys": "↑↓/jk move · Enter open/close · a add · n new · Esc back"
+  "footer.keys": "↑↓/jk move · Enter open/close · a add · n new · Esc back",
+  "cryptomator.section": "Cryptomator",
+  "cryptomator.action.unlock": "Unlock",
+  "cryptomator.action.lock": "Lock",
+  "cryptomator.action.show": "Show in Cryptomator",
+  "cryptomator.action.changeLabel": "Change label…",
+  "cryptomator.state.locked": "Locked",
+  "cryptomator.state.unlocked": "Unlocked",
+  "cryptomator.state.openNoLock": "Unlocked. Lock it in Cryptomator",
+  "cryptomator.state.attention": "Working, or needs attention in Cryptomator",
+  "cryptomator.state.unknownDuplicate": "State unknown: two vaults share this name",
+  "cryptomator.state.unknown": "State unknown",
+  "cryptomator.hint.tray": "Turn on the tray icon in Cryptomator's settings to lock from here.",
+  "cryptomator.stateChanged": "The state has changed. Try again.",
+  "cryptomator.binaryMissing": "Cryptomator could not be started at /usr/bin/cryptomator.",
+  "cryptomator.labelsDamaged": "Could not read cryptomator.json (%1). Fix or move the file before changing labels; Oppacrypt will not overwrite it.",
+  "cryptomator.labelsSaveFailed": "The Cryptomator labels could not be saved. Check the folder ~/.config/oppacrypt."
 }
