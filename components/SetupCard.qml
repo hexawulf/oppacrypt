@@ -20,47 +20,39 @@ ColumnLayout {
 
   spacing: Style.space(10)
 
-  RowLayout {
+  Image {
+    source: Qt.resolvedUrl("../assets/oppacrypt-128.png")
+    Layout.alignment: Qt.AlignHCenter
+    Layout.preferredWidth: 48
+    Layout.preferredHeight: 48
+    sourceSize: Qt.size(96, 96)
+    fillMode: Image.PreserveAspectFit
+    smooth: true
+    focus: false
+    activeFocusOnTab: false
+  }
+
+  PlainText {
     Layout.fillWidth: true
-    spacing: Style.space(10)
+    horizontalAlignment: Text.AlignHCenter
+    text: root.strings.t("setup.title")
+    font.pixelSize: Style.font.subtitle
+    font.bold: true
+    wrapMode: Text.WordWrap
+  }
 
-    Image {
-      source: Qt.resolvedUrl("../assets/oppacrypt-128.png")
-      Layout.preferredWidth: 40
-      Layout.preferredHeight: 40
-      sourceSize: Qt.size(80, 80)
-      fillMode: Image.PreserveAspectFit
-      smooth: true
-      focus: false
-      activeFocusOnTab: false
-    }
-
-    ColumnLayout {
-      Layout.fillWidth: true
-      spacing: Style.space(2)
-
-      PlainText {
-        Layout.fillWidth: true
-        text: root.strings.t("setup.title")
-        font.pixelSize: Style.font.subtitle
-        font.bold: true
-        wrapMode: Text.WordWrap
+  PlainText {
+    Layout.fillWidth: true
+    text: {
+      if (!root.setupInfo) return ""
+      if (root.setupInfo.reason === "outdated-cli") {
+        return root.strings.t("setup.outdatedCli").arg(Model.sanitizeText(root.setupInfo.version || ""))
       }
-
-      PlainText {
-        Layout.fillWidth: true
-        text: {
-          if (!root.setupInfo) return ""
-          if (root.setupInfo.reason === "outdated-cli") {
-            return root.strings.t("setup.outdatedCli").arg(Model.sanitizeText(root.setupInfo.version || ""))
-          }
-          return root.strings.t(root.setupInfo.messageKey || "setup.missingCli")
-        }
-        font.pixelSize: Style.font.body
-        wrapMode: Text.WordWrap
-        opacity: 0.9
-      }
+      return root.strings.t(root.setupInfo.messageKey || "setup.missingCli")
     }
+    font.pixelSize: Style.font.body
+    wrapMode: Text.WordWrap
+    opacity: 0.9
   }
 
   BorderSurface {

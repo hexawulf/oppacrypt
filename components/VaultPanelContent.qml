@@ -232,7 +232,7 @@ Item {
 
       Button {
         objectName: "headerCloseAllButton"
-        visible: !root.needsSetup && root.mode === "list" && root.hasOwnedOpen
+        visible: !root.needsSetup && !root.isBusy && root.mode === "list" && root.hasOwnedOpen
         text: Model.neutralizeMarkup(tr.t("panel.closeAll"))
         bordered: true
         enabled: !root.isBusy
@@ -571,8 +571,8 @@ Item {
       Layout.fillWidth: true
       text: tr.t("footer.keys")
       font.pixelSize: Style.font.caption
-      opacity: 0.72
-      elide: Text.ElideRight
+      opacity: 0.85
+      wrapMode: Text.WordWrap
     }
   }
 }
