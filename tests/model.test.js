@@ -121,7 +121,7 @@ test('parseVaultsJson validates limits, schema, keys, paths and duplicates', () 
 test('parseStatusJson validates schema, bounds and hostile fields', () => {
   const valid = JSON.stringify({
     schema: 1,
-    version: '0.6.0',
+    version: '0.6.2',
     open: [
       {
         name: 'keys',
@@ -161,19 +161,19 @@ test('parseStatusJson validates schema, bounds and hostile fields', () => {
   assert.equal(Model.parseStatusJson('x'.repeat(Model.MAX_STATUS_BYTES + 1)).ok, false);
   assert.equal(Model.parseStatusJson('{bad').ok, false);
   assert.equal(Model.parseStatusJson('[]').ok, false);
-  assert.equal(Model.parseStatusJson('{"schema":2,"version":"0.6.0","open":[],"vaults":[]}').ok, false);
+  assert.equal(Model.parseStatusJson('{"schema":2,"version":"0.6.2","open":[],"vaults":[]}').ok, false);
   assert.equal(Model.parseStatusJson('{"schema":1,"version":"nope","open":[],"vaults":[]}').ok, false);
-  assert.equal(Model.parseStatusJson('{"schema":1,"version":"0.6.0","open":{},"vaults":[]}').ok, false);
+  assert.equal(Model.parseStatusJson('{"schema":1,"version":"0.6.2","open":{},"vaults":[]}').ok, false);
   assert.equal(Model.parseStatusJson(JSON.stringify({
-    schema: 1, version: '0.6.0',
+    schema: 1, version: '0.6.2',
     open: Array.from({ length: 130 }, () => ({})),
     vaults: []
   })).ok, false);
-  assert.equal(Model.parseStatusJson('{"schema":1,"version":"0.6.0","open":[null],"vaults":[]}').ok, false);
-  assert.equal(Model.parseStatusJson('{"schema":1,"version":"0.6.0","open":[{"name":"../x","vault":"/a","mountpoint":"/m","mapping":"m","fs":"exfat","read_only":false}],"vaults":[]}').ok, false);
-  assert.equal(Model.parseStatusJson('{"schema":1,"version":"0.6.0","open":[{"name":"ok","vault":"/a","mountpoint":"/m","mapping":"m","fs":"exfat","read_only":false,"uid":-1}],"vaults":[]}').ok, false);
-  assert.equal(Model.parseStatusJson('{"schema":1,"version":"0.6.0","open":[],"vaults":[null]}').ok, false);
-  assert.equal(Model.parseStatusJson('{"schema":1,"version":"0.6.0","open":[],"vaults":[{"path":"/a","state":"hacked","name":"a"}]}').ok, false);
+  assert.equal(Model.parseStatusJson('{"schema":1,"version":"0.6.2","open":[null],"vaults":[]}').ok, false);
+  assert.equal(Model.parseStatusJson('{"schema":1,"version":"0.6.2","open":[{"name":"../x","vault":"/a","mountpoint":"/m","mapping":"m","fs":"exfat","read_only":false}],"vaults":[]}').ok, false);
+  assert.equal(Model.parseStatusJson('{"schema":1,"version":"0.6.2","open":[{"name":"ok","vault":"/a","mountpoint":"/m","mapping":"m","fs":"exfat","read_only":false,"uid":-1}],"vaults":[]}').ok, false);
+  assert.equal(Model.parseStatusJson('{"schema":1,"version":"0.6.2","open":[],"vaults":[null]}').ok, false);
+  assert.equal(Model.parseStatusJson('{"schema":1,"version":"0.6.2","open":[],"vaults":[{"path":"/a","state":"hacked","name":"a"}]}').ok, false);
 });
 
 test('argv builders enforce polkit argv1 contract and validate inputs', () => {
@@ -236,8 +236,8 @@ test('setupState handles missing CLI, outdated CLI, missing policy and ready', (
   assert.equal(Model.setupState(false, '', false).reason, 'missing-cli');
   assert.equal(Model.setupState(true, '0.5.0', true).reason, 'outdated-cli');
   assert.equal(Model.setupState(true, '', true).reason, 'outdated-cli');
-  assert.equal(Model.setupState(true, '0.6.0', false).reason, 'missing-policy');
-  const ready = Model.setupState(true, '0.6.0', true);
+  assert.equal(Model.setupState(true, '0.6.2', false).reason, 'missing-policy');
+  const ready = Model.setupState(true, '0.6.2', true);
   assert.equal(ready.needed, false);
   assert.equal(ready.reason, 'ready');
 });

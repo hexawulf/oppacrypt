@@ -18,13 +18,13 @@ TestCase {
       "/usr/local/share/polkit-1/actions/dev.0xwulf.oppacrypt.policy": "dev.0xwulf.oppacrypt.open"
     }
     Quickshell.processHandler = function(argv, stdin, proc) {
-      if (argv[1] === "version") return { exitCode: 0, stdout: "oppacrypt-cli 0.6.0\n" }
+      if (argv[1] === "version") return { exitCode: 0, stdout: "oppacrypt-cli 0.6.2\n" }
       if (argv[1] === "status") {
         return {
           exitCode: 0,
           stdout: JSON.stringify({
             schema: 1,
-            version: "0.6.0",
+            version: "0.6.2",
             open: openList || [],
             vaults: []
           })

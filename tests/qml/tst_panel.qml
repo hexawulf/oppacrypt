@@ -20,7 +20,7 @@ Item {
     QtObject {
       property bool probed: true
       property bool cliFound: true
-      property string cliVersion: "0.6.0"
+      property string cliVersion: "0.6.2"
       property bool policyFound: true
       property var setupInfo: Model.setupState(cliFound, cliVersion, policyFound)
       property bool needsSetup: probed && setupInfo.needed
@@ -113,7 +113,7 @@ Item {
     var reasons = [
       { cliFound: false, cliVersion: "", policyFound: false, want: "missing-cli", command: Model.INSTALL_COMMAND },
       { cliFound: true, cliVersion: "0.5.0", policyFound: true, want: "outdated-cli", command: Model.INSTALL_COMMAND },
-      { cliFound: true, cliVersion: "0.6.0", policyFound: false, want: "missing-policy", command: Model.POLICY_COMMAND }
+      { cliFound: true, cliVersion: "0.6.2", policyFound: false, want: "missing-policy", command: Model.POLICY_COMMAND }
     ]
     for (var i = 0; i < reasons.length; i++) {
       var svc = createTemporaryObject(fakeServiceComp, tc, {

@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 
 // Real Quickshell E2E harness driving Service.qml's actual argv + stdin against
-// oppacrypt-cli 0.6.0 through the test-only launcher.
+// oppacrypt-cli 0.6.2 through the test-only launcher.
 Scope {
   id: root
 

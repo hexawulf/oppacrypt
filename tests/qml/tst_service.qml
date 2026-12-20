@@ -26,12 +26,12 @@ TestCase {
 
   function makeReadyHandler(extra) {
     return function(argv, stdin, proc) {
-      if (argv[1] === "version") return { exitCode: 0, stdout: "oppacrypt-cli 0.6.0\n" }
+      if (argv[1] === "version") return { exitCode: 0, stdout: "oppacrypt-cli 0.6.2\n" }
       if (argv[1] === "status") {
         if (extra && extra.statusJson !== undefined) {
           return { exitCode: extra.statusExit || 0, stdout: extra.statusJson, stderr: extra.statusErr || "" }
         }
-        return { exitCode: 0, stdout: '{"schema":1,"version":"0.6.0","open":[],"vaults":[]}\n' }
+        return { exitCode: 0, stdout: '{"schema":1,"version":"0.6.2","open":[],"vaults":[]}\n' }
       }
       if (extra && typeof extra.onPriv === "function") {
         return extra.onPriv(argv, stdin, proc)
@@ -65,7 +65,7 @@ TestCase {
 
     // Missing policy
     var svc3 = createService({
-      handler: function(argv) { return { exitCode: 0, stdout: "oppacrypt-cli 0.6.0\n" } }
+      handler: function(argv) { return { exitCode: 0, stdout: "oppacrypt-cli 0.6.2\n" } }
     })
     svc3.probeEnvironment()
     compare(svc3.setupInfo.reason, "missing-policy")
@@ -109,7 +109,7 @@ TestCase {
   function test_hostileStatusJsonRejected() {
     var svc = createService({
       files: { "/usr/local/share/polkit-1/actions/dev.0xwulf.oppacrypt.policy": "dev.0xwulf.oppacrypt.open" },
-      handler: makeReadyHandler({ statusJson: '{"schema":99,"version":"0.6.0","open":[],"vaults":[]}' })
+      handler: makeReadyHandler({ statusJson: '{"schema":99,"version":"0.6.2","open":[],"vaults":[]}' })
     })
     svc.probeEnvironment()
     verify(svc.statusError !== "")

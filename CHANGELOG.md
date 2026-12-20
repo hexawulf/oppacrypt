@@ -6,7 +6,10 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.1.1] - 2026-12-20
+## [1.2.0] - 2026-12-20
+
+The first version that works on a real Omarchy desktop. It needs `oppacrypt-cli`
+0.6.2: older versions refuse to run through the current `pkexec`.
 
 ### Added
 - A GitHub icon in the panel header opens the project page in the browser.

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Author: 0xWulf (dev@0xwulf.dev)
-# Description: Run real Quickshell Service E2E against oppacrypt-cli 0.6.0 + canary scan.
+# Description: Run real Quickshell Service E2E against oppacrypt-cli 0.6.2 + canary scan.
 # Date modified: 2026-12-20
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CLI_BIN="${OPPACRYPT_CLI_BIN:?set OPPACRYPT_CLI_BIN to compiled oppacrypt-cli 0.6.0}"
+CLI_BIN="${OPPACRYPT_CLI_BIN:?set OPPACRYPT_CLI_BIN to compiled oppacrypt-cli 0.6.2}"
 VAULT_DIR="${E2E_VAULT_DIR:?set E2E_VAULT_DIR to throwaway vaults directory}"
 E2E_UID="$(id -u)"
 REAL_HOME="$HOME"

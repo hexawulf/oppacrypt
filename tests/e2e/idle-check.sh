@@ -31,9 +31,9 @@ echo '<action id="dev.0xwulf.oppacrypt.open"/>' >"$WORK/policy"
 cat >"$WORK/cli" <<'CLI'
 #!/usr/bin/env bash
 echo "$1" >>"$IDLE_CALLS"
-if [[ "$1" == version ]]; then echo "oppacrypt-cli 0.6.0"; exit; fi
+if [[ "$1" == version ]]; then echo "oppacrypt-cli 0.6.2"; exit; fi
 sep=""
-printf '{"schema":1,"version":"0.6.0","open":['
+printf '{"schema":1,"version":"0.6.2","open":['
 for f in "$IDLE_RUN_DIR"/oppacrypt/*.json; do
   [[ -e "$f" ]] || continue
   n="$(basename "$f" .json)"

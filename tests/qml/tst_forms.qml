@@ -18,9 +18,9 @@ Item {
       QtObject {
         property bool probed: true
         property bool cliFound: true
-        property string cliVersion: "0.6.0"
+        property string cliVersion: "0.6.2"
         property bool policyFound: true
-        property var setupInfo: Model.setupState(true, "0.6.0", true)
+        property var setupInfo: Model.setupState(true, "0.6.2", true)
         property bool needsSetup: false
         property bool vaultsFileDamaged: false
         property string vaultsFileError: ""

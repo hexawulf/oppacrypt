@@ -23,7 +23,7 @@ Item {
         property var settings: ({})
         property bool probed: true
         property bool cliFound: true
-        property string cliVersion: "0.6.0"
+        property string cliVersion: "0.6.2"
         property bool policyFound: true
         property var setupInfo: Model.setupState(cliFound, cliVersion, policyFound)
         property bool needsSetup: probed && setupInfo.needed

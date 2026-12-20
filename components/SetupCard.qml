@@ -5,7 +5,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "../lib/Model.js" as Model
 
-// Shown when oppacrypt-cli is missing, older than 0.6.0, or the polkit policy
+// Shown when oppacrypt-cli is missing, older than 0.6.2, or the polkit policy
 // is not installed. Displays the exact command to copy; never runs installers.
 ColumnLayout {
   id: root

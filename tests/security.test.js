@@ -42,7 +42,7 @@ test('install commands never run an unchecked download', () => {
   }
   const cmd = Model.INSTALL_COMMAND;
   assert.match(cmd, /oppacrypt-cli\/[0-9a-f]{40}\/install\.sh && echo "[0-9a-f]{64} {2}install\.sh" \| sha256sum -c - && /);
-  assert.match(cmd, /sh install\.sh --version \d+\.\d+\.\d+ && sudo systemctl reload polkit\)$/);
+  assert.match(cmd, /sh install\.sh --version \d+\.\d+\.\d+\)$/);
   const version = cmd.match(/--version (\d+\.\d+\.\d+)/)[1];
   assert.ok(Model.compareSemver(version, Model.MIN_CLI_VERSION) >= 0);
   assert.ok(readme.includes(cmd), 'README and setup card show different commands');
