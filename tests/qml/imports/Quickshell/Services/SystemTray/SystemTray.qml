@@ -8,7 +8,7 @@ import QtQuick
 QtObject {
   id: tray
 
-  readonly property QtObject items: QtObject {
+  readonly property var items: QtObject {
     id: itemsModel
     property var values: []
   }

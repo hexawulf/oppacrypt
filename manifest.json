@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "hexawulf.oppacrypt",
   "name": "Oppacrypt",
-  "version": "0.9.0",
+  "version": "1.0.0",
   "author": "Erling Wulf Weinreich (0xWulf)",
   "license": "MIT",
-  "description": "List, open, close and create VeraCrypt-compatible encrypted vaults through oppacrypt-cli.",
+  "description": "List, open, close and create encrypted vaults through oppacrypt-cli and Cryptomator.",
   "kinds": [
     "service",
     "bar-widget"
@@ -16,13 +16,14 @@
   },
   "barWidget": {
     "displayName": "Oppacrypt",
-    "description": "Open, close and create encrypted vaults from the Omarchy bar.",
+    "description": "Open, close, lock and create encrypted vaults from the Omarchy bar.",
     "category": "Security",
     "aliases": [
       "oppacrypt",
       "vault",
       "vaults",
       "veracrypt",
+      "cryptomator",
       "encrypt"
     ],
     "allowMultiple": false,
@@ -35,13 +36,13 @@
       {
         "key": "closeOnLock",
         "type": "boolean",
-        "label": "Close vaults on screen lock",
+        "label": "Close and lock vaults on screen lock",
         "defaultValue": false
       },
       {
         "key": "openFolder",
         "type": "boolean",
-        "label": "Open folder after unlock",
+        "label": "Open folder after unlock (Oppacrypt)",
         "defaultValue": false
       }
     ]
