@@ -125,7 +125,7 @@ Item {
       // Two vault password fields, then a system popup: say which password.
       var polkitHint = findChild(view, "createPolkitHint")
       compare(polkitHint.visible, true)
-      verify(polkitHint.text.indexOf("login (sudo) password") !== -1, polkitHint.text)
+      verify(polkitHint.text.indexOf("sudo password") !== -1, polkitHint.text)
 
       // Relative path rejected.
       pathIn.text = "rel.vc"

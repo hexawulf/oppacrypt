@@ -15,7 +15,7 @@ and [Semantic Versioning](https://semver.org/).
   update from one of them, run `omarchy restart shell` once: a running shell
   keeps the old code.
 - Before and while the system popup asks for a password, the panel says that it
-  wants the login (sudo) password, not the vault password.
+  wants the sudo password, not the vault password.
 - The path field says that the path needs a file name, and the messages for a
   folder or an existing name say what to enter.
 - After a first install, polkit did not know the new policy until its next
