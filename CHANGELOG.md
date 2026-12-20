@@ -6,6 +6,22 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-20
+
+Ready for the Omarchy plugin marketplace.
+
+### Added
+- Setting `matchBar`: draws the padlock in the bar's own text color. On a
+  transparent bar, that color follows the wallpaper. The default stays teal.
+
+### Changed
+- The install command for `oppacrypt-cli` no longer pipes a download into a
+  shell. It fetches the installer of 0.6.1 at a fixed commit and runs it only if
+  the checksum matches.
+- If only the polkit policy is missing, the setup card shows a command that
+  takes it from the installed `oppacrypt-cli`, without a download.
+- The preview image shows both kinds of vaults.
+
 ## [1.0.1] - 2026-12-20
 
 Fixes from a security audit. Please also update `oppacrypt-cli` to 0.6.1.
