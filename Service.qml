@@ -191,7 +191,7 @@ Item {
     if (!cliFound || setupInfo.needed) return
     if (statusProc.running) return
     var paths = []
-    for (var i = 0; i < configuredVaults.length; i++) {
+    for (let i = 0; i < configuredVaults.length; i++) {
       paths.push(configuredVaults[i].path)
     }
     refreshing = true
@@ -219,7 +219,7 @@ Item {
     if (vaultsFileDamaged) return false
     var next = []
     var removed = false
-    for (var i = 0; i < configuredVaults.length; i++) {
+    for (let i = 0; i < configuredVaults.length; i++) {
       if (configuredVaults[i].path === path) {
         removed = true
       } else {
@@ -306,9 +306,9 @@ Item {
       return rejectWhileBusy("close-all")
     }
     var targets = []
-    for (var i = 0; i < openVaults.length; i++) {
-      var ov = openVaults[i]
-      var owned = currentUid < 0 ? (ov.uid !== null) : (ov.uid === currentUid)
+    for (let i = 0; i < openVaults.length; i++) {
+      let ov = openVaults[i]
+      let owned = currentUid < 0 ? (ov.uid !== null) : (ov.uid === currentUid)
       if (owned) targets.push(ov.name)
     }
     if (targets.length === 0) return true
@@ -349,7 +349,7 @@ Item {
     activeTarget = ""
     awaitingPolkit = false
     if (busyNames.length > 0) {
-      var joined = Model.neutralizeMarkup(busyNames.join(", "))
+      let joined = Model.neutralizeMarkup(busyNames.join(", "))
       if (wasLock) {
         notificationRequested("Oppacrypt", "Could not close busy vault on lock: " + joined)
       }
@@ -425,7 +425,7 @@ Item {
   function openFolderFor(mountpoint) {
     if (!Model.isValidAbsolutePath(mountpoint)) return false
     var allowed = false
-    for (var i = 0; i < openVaults.length; i++) {
+    for (let i = 0; i < openVaults.length; i++) {
       if (openVaults[i].mountpoint === mountpoint) {
         allowed = true
         break
@@ -450,7 +450,7 @@ Item {
   }
 
   function _openFolderForTarget(vaultPath) {
-    for (var i = 0; i < openVaults.length; i++) {
+    for (let i = 0; i < openVaults.length; i++) {
       if (openVaults[i].vault === vaultPath && openVaults[i].mountpoint) {
         openFolderFor(openVaults[i].mountpoint)
         return
@@ -496,7 +496,7 @@ Item {
     stdout: StdioCollector { id: uidOut; waitForEnd: true }
     onExited: function(exitCode) {
       if (exitCode === 0) {
-        var n = parseInt(String(uidOut.text || "").trim(), 10)
+        let n = parseInt(String(uidOut.text || "").trim(), 10)
         if (isFinite(n) && n >= 0) {
           root.currentUid = n
           root.recomputeRows()
@@ -510,7 +510,7 @@ Item {
     stdout: StdioCollector { id: versionOut; waitForEnd: true }
     onExited: function(exitCode) {
       if (exitCode === 0) {
-        var v = Model.parseVersionOutput(String(versionOut.text || ""))
+        let v = Model.parseVersionOutput(String(versionOut.text || ""))
         root.cliFound = v !== ""
         root.cliVersion = v
       } else {
@@ -544,7 +544,7 @@ Item {
       root.vaultStatuses = parsed.data.vaults
       root.recomputeRows()
       if (root._openFolderAfterStatus !== "") {
-        var target = root._openFolderAfterStatus
+        let target = root._openFolderAfterStatus
         root._openFolderAfterStatus = ""
         root._openFolderForTarget(target)
       }
@@ -599,7 +599,7 @@ Item {
           root._closeBusyNames = root._closeBusyNames.concat([target])
         }
         if (root._closeQueue.length > 0) {
-          var nextTarget = root._closeQueue[0]
+          let nextTarget = root._closeQueue[0]
           root._closeQueue = root._closeQueue.slice(1)
           root._startQueuedClose(nextTarget)
           return
@@ -625,8 +625,8 @@ Item {
       }
 
       if (exitCode === 0 && op === "create" && root._pendingAddAfterCreate && root._pendingCreatePath !== "") {
-        var newPath = root._pendingCreatePath
-        var newLabel = root._pendingCreateLabel
+        let newPath = root._pendingCreatePath
+        let newLabel = root._pendingCreateLabel
         root._pendingAddAfterCreate = false
         root._pendingCreatePath = ""
         root._pendingCreateLabel = ""
