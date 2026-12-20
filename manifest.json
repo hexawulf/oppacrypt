@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "hexawulf.oppacrypt",
+  "name": "Oppacrypt",
+  "version": "1.0.0",
+  "author": "Erling Wulf Weinreich (0xWulf)",
+  "license": "MIT",
+  "description": "List, open, close and create VeraCrypt-compatible encrypted vaults through oppacrypt-cli.",
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Oppacrypt",
+    "description": "Open, close and create encrypted vaults from the Omarchy bar.",
+    "category": "Security",
+    "aliases": [
+      "oppacrypt",
+      "vault",
+      "vaults",
+      "veracrypt",
+      "encrypt"
+    ],
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
