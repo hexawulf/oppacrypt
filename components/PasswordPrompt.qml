@@ -73,7 +73,7 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: Style.space(6)
 
-    TextField {
+    Field {
       id: passwordField
       objectName: "passwordInput"
       Layout.fillWidth: true

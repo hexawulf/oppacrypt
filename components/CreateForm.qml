@@ -114,7 +114,7 @@ ColumnLayout {
     opacity: 0.85
   }
 
-  TextField {
+  Field {
     id: pathField
     objectName: "createPathInput"
     Layout.fillWidth: true
@@ -136,7 +136,7 @@ ColumnLayout {
       opacity: 0.85
     }
 
-    TextField {
+    Field {
       id: sizeField
       objectName: "createSizeInput"
       Layout.preferredWidth: Style.space(76)
@@ -218,7 +218,7 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: Style.space(6)
 
-    TextField {
+    Field {
       id: pwField1
       objectName: "createPassword1"
       Layout.fillWidth: true
@@ -248,7 +248,7 @@ ColumnLayout {
     opacity: 0.85
   }
 
-  TextField {
+  Field {
     id: pwField2
     objectName: "createPassword2"
     Layout.fillWidth: true

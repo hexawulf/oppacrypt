@@ -50,6 +50,8 @@ for name, pal in THEMES.items():
         ("secondary/footer text (0.85 alpha)", sec_fg, bg, 4.5),
         ("dimmed missing-row text (0.86 alpha)", dim_fg, row_bg, 4.5),
         ("text on error banner", fg, err_bg, 4.5),
+        # Every field also has a visible label or title.
+        ("placeholder (0.70 alpha) on field bg", blend(fg, row_bg, 0.70), row_bg, 3.0),
         ("bar icon teal #008F8B on bg", TEAL, bg, 3.0),
         ("focus border teal #008F8B on bg", TEAL, bg, 3.0),
         ("error border urgent on bg", urgent, bg, 3.0),

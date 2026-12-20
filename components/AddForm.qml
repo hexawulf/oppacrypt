@@ -67,7 +67,7 @@ ColumnLayout {
     opacity: 0.85
   }
 
-  TextField {
+  Field {
     id: pathField
     objectName: "addPathInput"
     Layout.fillWidth: true
@@ -84,7 +84,7 @@ ColumnLayout {
     opacity: 0.85
   }
 
-  TextField {
+  Field {
     id: labelField
     objectName: "addLabelInput"
     Layout.fillWidth: true
