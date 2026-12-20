@@ -48,7 +48,7 @@
   "password.show": "Passwort anzeigen",
   "password.hide": "Passwort verbergen",
   "password.submit": "Entsperren",
-  "password.polkitHint": "Als Nächstes fragt ein Fenster nach dem sudo-Passwort deines Computers oder deinem Fingerabdruck, nicht nach dem Tresorpasswort. Tresore brauchen Root-Rechte.",
+  "password.polkitHint": "Als Nächstes fragt ein Fenster nach dem sudo-Passwort deines Computers oder deinem Fingerabdruck, nicht nach dem Tresorpasswort. Tresore brauchen Administratorrechte.",
   "working.open": "Öffne %1…",
   "working.close": "Schließe %1…",
   "working.create": "Erstelle %1…",

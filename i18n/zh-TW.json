@@ -47,7 +47,7 @@
   "password.show": "顯示密碼",
   "password.hide": "隱藏密碼",
   "password.submit": "解鎖",
-  "password.polkitHint": "接下來會跳出視窗，要求輸入這台電腦的 sudo 密碼或指紋，不是保險庫密碼。保險庫需要 root 權限。",
+  "password.polkitHint": "接下來會跳出視窗，要求輸入這台電腦的 sudo 密碼或指紋，不是保險庫密碼。保險庫需要系統管理員權限。",
   "working.open": "正在開啟 %1…",
   "working.close": "正在關閉 %1…",
   "working.create": "正在建立 %1…",

@@ -48,7 +48,7 @@
   "password.show": "Show password",
   "password.hide": "Hide password",
   "password.submit": "Unlock",
-  "password.polkitHint": "Next, a popup asks for your computer's sudo password or fingerprint, not the vault password. Vaults need root rights.",
+  "password.polkitHint": "Next, a popup asks for your computer's sudo password or fingerprint, not the vault password. Vaults need admin rights.",
   "working.open": "Opening %1…",
   "working.close": "Closing %1…",
   "working.create": "Creating %1…",
