@@ -124,8 +124,9 @@ Item {
   onPresentChanged: recomputeRows()
 
   function _launchDetached(argv) {
-    if (typeof _launcherOverride === "function") {
-      _launcherOverride(argv.slice(0))
+    let fn = root._launcherOverride
+    if (typeof fn === "function") {
+      fn(argv.slice(0))
       return
     }
     Quickshell.execDetached(argv)

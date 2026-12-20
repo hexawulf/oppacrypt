@@ -7,7 +7,7 @@ QtObject {
   id: opener
 
   property var menu: null
-  readonly property QtObject children: QtObject {
+  readonly property var children: QtObject {
     id: childrenModel
     property var values: []
   }
