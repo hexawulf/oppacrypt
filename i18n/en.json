@@ -110,5 +110,9 @@
   "cryptomator.stateChanged": "The state has changed. Try again.",
   "cryptomator.binaryMissing": "Cryptomator could not be started at /usr/bin/cryptomator.",
   "cryptomator.labelsDamaged": "Could not read cryptomator.json (%1). Fix or move the file before changing labels; Oppacrypt will not overwrite it.",
-  "cryptomator.labelsSaveFailed": "The Cryptomator labels could not be saved. Check the folder ~/.config/oppacrypt."
+  "cryptomator.labelsSaveFailed": "The Cryptomator labels could not be saved. Check the folder ~/.config/oppacrypt.",
+  "cryptomator.labelForm.title": "Change label",
+  "cryptomator.labelForm.fieldLabel": "Label in Oppacrypt",
+  "cryptomator.labelForm.note": "The vault's name in Cryptomator stays the same. Leave empty to use the original name.",
+  "cryptomator.labelForm.save": "Save"
 }
