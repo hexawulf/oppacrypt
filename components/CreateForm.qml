@@ -268,7 +268,8 @@ ColumnLayout {
     Layout.fillWidth: true
     text: root.strings.t("create.weakWarning")
     font.pixelSize: Style.font.caption
-    color: Model.TEAL_ACCENT
+    color: Commons.Color.popups.text
+    font.italic: true
     wrapMode: Text.WordWrap
   }
 

@@ -25,7 +25,8 @@ ColumnLayout {
     Layout.alignment: Qt.AlignHCenter
     Layout.preferredWidth: 48
     Layout.preferredHeight: 48
-    sourceSize: Qt.size(96, 96)
+    sourceSize.width: 96
+    sourceSize.height: 96
     fillMode: Image.PreserveAspectFit
     smooth: true
     focus: false
