@@ -275,6 +275,16 @@ ColumnLayout {
     wrapMode: Text.WordWrap
   }
 
+  // The system popup comes right after two vault password fields.
+  PlainText {
+    objectName: "createPolkitHint"
+    Layout.fillWidth: true
+    text: root.strings.t("password.polkitHint")
+    font.pixelSize: Style.font.caption
+    wrapMode: Text.WordWrap
+    opacity: 0.85
+  }
+
   // Required explicit notice: lost passwords cannot be recovered.
   PlainText {
     objectName: "createNoRecoveryNote"

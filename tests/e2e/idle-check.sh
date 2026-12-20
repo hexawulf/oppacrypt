@@ -21,6 +21,7 @@ chmod 0700 "$WORK/rt"
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 ln -s "$PLUGIN_ROOT/Service.qml" "$WORK/cfg/Service.qml"
 ln -s "$PLUGIN_ROOT/CryptomatorBackend.qml" "$WORK/cfg/CryptomatorBackend.qml"
+ln -s "$PLUGIN_ROOT/Job.qml" "$WORK/cfg/Job.qml"
 ln -s "$PLUGIN_ROOT/lib" "$WORK/cfg/lib"
 cp "$SCRIPT_DIR/idle_harness.qml" "$WORK/cfg/shell.qml"
 echo '{"version":1,"vaults":[]}' >"$WORK/home/.config/vaults.json"
@@ -30,9 +31,9 @@ echo '<action id="dev.0xwulf.oppacrypt.open"/>' >"$WORK/policy"
 cat >"$WORK/cli" <<'CLI'
 #!/usr/bin/env bash
 echo "$1" >>"$IDLE_CALLS"
-if [[ "$1" == version ]]; then echo "oppacrypt-cli 0.6.0"; exit; fi
+if [[ "$1" == version ]]; then echo "oppacrypt-cli 0.6.2"; exit; fi
 sep=""
-printf '{"schema":1,"version":"0.6.0","open":['
+printf '{"schema":1,"version":"0.6.2","open":['
 for f in "$IDLE_RUN_DIR"/oppacrypt/*.json; do
   [[ -e "$f" ]] || continue
   n="$(basename "$f" .json)"

@@ -18,9 +18,9 @@ Item {
       QtObject {
         property bool probed: true
         property bool cliFound: true
-        property string cliVersion: "0.6.0"
+        property string cliVersion: "0.6.2"
         property bool policyFound: true
-        property var setupInfo: Model.setupState(true, "0.6.0", true)
+        property var setupInfo: Model.setupState(true, "0.6.2", true)
         property bool needsSetup: false
         property bool vaultsFileDamaged: false
         property string vaultsFileError: ""
@@ -122,6 +122,10 @@ Item {
       var errText = findChild(view, "createErrorText")
 
       compare(noRec.visible, true)
+      // Two vault password fields, then a system popup: say which password.
+      var polkitHint = findChild(view, "createPolkitHint")
+      compare(polkitHint.visible, true)
+      verify(polkitHint.text.indexOf("sudo password") !== -1, polkitHint.text)
 
       // Relative path rejected.
       pathIn.text = "rel.vc"

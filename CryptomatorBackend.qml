@@ -551,21 +551,6 @@ Item {
     onObjectRemoved: root._onMenuStructureChanged(false)
   }
 
-  component Job: Process {
-    property bool _launched: false
-    signal failedToStart()
-    function launch() {
-      _launched = true
-      running = true
-    }
-    onStarted: _launched = false
-    onRunningChanged: {
-      if (running || !_launched) return
-      _launched = false
-      failedToStart()
-    }
-  }
-
   Job {
     id: binCheckProc
     onFailedToStart: root._onBinaryProbed(false)

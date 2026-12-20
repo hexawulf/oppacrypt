@@ -34,10 +34,10 @@ Item {
       files[policy] = "dev.0xwulf.oppacrypt.open"
       Quickshell.fileContents = files
       Quickshell.processHandler = function(argv, stdin, proc) {
-        if (argv[1] === "version") return ctx.version || { exitCode: 0, stdout: "oppacrypt-cli 0.6.0\n" }
+        if (argv[1] === "version") return ctx.version || { exitCode: 0, stdout: "oppacrypt-cli 0.6.2\n" }
         if (argv[1] === "status") {
           if (ctx.status) return ctx.status
-          return { exitCode: 0, stdout: JSON.stringify({ schema: 1, version: "0.6.0", open: ctx.open || [], vaults: [] }) }
+          return { exitCode: 0, stdout: JSON.stringify({ schema: 1, version: "0.6.2", open: ctx.open || [], vaults: [] }) }
         }
         if (argv[0] === "pkexec") return ctx.priv ? ctx.priv(argv, proc) : { exitCode: 0 }
         if (argv[0] === "test") return { exitCode: 1 }

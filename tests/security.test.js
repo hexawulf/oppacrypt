@@ -11,7 +11,8 @@ const ROOT = path.resolve(__dirname, '..');
 function shippedQmlFiles() {
   const files = [
     path.join(ROOT, 'Panel.qml'),
-    path.join(ROOT, 'Service.qml')
+    path.join(ROOT, 'Service.qml'),
+    path.join(ROOT, 'Job.qml')
   ];
   const compDir = path.join(ROOT, 'components');
   for (const name of fs.readdirSync(compDir)) {
@@ -51,7 +52,14 @@ test('a missing policy is installed from the CLI on disk, without a download', (
   const cmd = Model.setupState(true, '9.9.9', false).command;
   assert.equal(/curl|wget|https?:/.test(cmd), false);
   assert.ok(cmd.startsWith(Model.CLI_PATH + ' polkit-policy | sudo install '));
-  assert.ok(cmd.endsWith(' /dev/stdin ' + Model.POLICY_PATH));
+  assert.ok(cmd.endsWith(' /dev/stdin ' + Model.POLICY_PATH + ' && sudo systemctl reload polkit'));
+});
+
+// The shell loads service and widget at the same time. An inline component in
+// the file they share then breaks the widget (tests/e2e/real-shell.sh).
+test('Service.qml declares no inline component', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'Service.qml'), 'utf8');
+  assert.equal(/^\s*component\s+\w+\s*:/m.test(src), false);
 });
 
 test('shipped QML keeps CLI/policy paths readonly and never calls sudo or test-launcher', () => {

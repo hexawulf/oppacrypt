@@ -57,7 +57,7 @@ Scope {
     id: fakeService
     property bool probed: true
     property bool cliFound: true
-    property string cliVersion: "0.6.0"
+    property string cliVersion: "0.6.2"
     property bool policyFound: true
     property var setupInfo: Model.setupState(cliFound, cliVersion, policyFound)
     property bool needsSetup: probed && setupInfo.needed
@@ -179,7 +179,7 @@ Scope {
     // Reset service & view to clean baseline.
     fakeService.probed = true
     fakeService.cliFound = true
-    fakeService.cliVersion = "0.6.0"
+    fakeService.cliVersion = "0.6.2"
     fakeService.policyFound = true
     fakeService.vaultsFileDamaged = false
     fakeService.vaultsFileError = ""

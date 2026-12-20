@@ -35,4 +35,5 @@ if [[ -n "${E2E_SUDO_LOG:-}" ]]; then
   printf '\n' >>"$E2E_SUDO_LOG"
 fi
 
-exec sudo -n env -i PATH=/usr/bin "PKEXEC_UID=${UID_NOW}" "$@"
+# pkexec of polkit 128 sets SUDO_UID and SUDO_GID next to PKEXEC_UID.
+exec sudo -n env -i PATH=/usr/bin "PKEXEC_UID=${UID_NOW}" "SUDO_UID=${UID_NOW}" "SUDO_GID=$(id -g)" "$@"

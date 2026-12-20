@@ -93,14 +93,14 @@ Item {
         }
         if (argv[1] === "version") {
           if (o.withCli === false) return { exitCode: 127, stdout: "" }
-          return { exitCode: 0, stdout: "oppacrypt-cli 0.6.0\n" }
+          return { exitCode: 0, stdout: "oppacrypt-cli 0.6.2\n" }
         }
         if (argv[1] === "status") {
           return {
             exitCode: 0,
             stdout: JSON.stringify({
               schema: 1,
-              version: "0.6.0",
+              version: "0.6.2",
               open: o.oppaOpen || [],
               vaults: []
             })

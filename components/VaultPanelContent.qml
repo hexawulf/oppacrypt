@@ -306,6 +306,19 @@ Item {
       }
 
       Button {
+        objectName: "headerRepoButton"
+        iconText: "󰊤"
+        tooltipText: Model.neutralizeMarkup(tr.t("panel.repo"))
+        iconSize: Style.font.subtitle
+        horizontalPadding: Style.space(6)
+        verticalPadding: Style.space(4)
+        onClicked: {
+          Quickshell.execDetached(["xdg-open", Model.REPO_URL])
+          root.closePanelRequested()
+        }
+      }
+
+      Button {
         objectName: "headerCloseAllButton"
         visible: !root.isBusy && root.mode === "list" && root.hasAnyClosableOpen
         text: Model.neutralizeMarkup(tr.t("panel.closeAll"))

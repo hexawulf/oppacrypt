@@ -6,6 +6,26 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-20
+
+The first version that works on a real Omarchy desktop. It needs `oppacrypt-cli`
+0.6.2: older versions refuse to run through the current `pkexec`.
+
+### Added
+- A GitHub icon in the panel header opens the project page in the browser.
+
+### Fixed
+- The padlock never appeared in the bar of a real Omarchy desktop. The shell
+  loads the plugin's service and its bar widget at the same time, and the widget
+  failed with "Job is not a type". All earlier versions have this error. After
+  an update, run `omarchy restart shell`: a running shell keeps the old code.
+- Before and while the system popup asks for a password, the panel says that it
+  wants the sudo password, not the vault password.
+- The path field says that the path needs a file name, and the messages for a
+  folder or an existing name say what to enter.
+- After a first install, polkit did not know the new policy until its next
+  restart. Both setup commands now make polkit read it.
+
 ## [1.1.0] - 2026-12-20
 
 Ready for the Omarchy plugin marketplace.

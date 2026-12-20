@@ -47,7 +47,7 @@ When `/usr/bin/cryptomator` is executable and Cryptomator's settings file lists 
 ## Requirements
 
 - [Omarchy](https://omarchy.org) desktop shell (Quickshell / Qt 6), tested on 4.6.1, with horizontal and vertical bars
-- For VeraCrypt-compatible vaults: `oppacrypt-cli` **v0.6.0 or newer** at `/usr/local/bin/oppacrypt-cli` and its polkit policy at `/usr/local/share/polkit-1/actions/dev.0xwulf.oppacrypt.policy`
+- For VeraCrypt-compatible vaults: `oppacrypt-cli` **v0.6.2 or newer** at `/usr/local/bin/oppacrypt-cli` and its polkit policy at `/usr/local/share/polkit-1/actions/dev.0xwulf.oppacrypt.policy`
 - For Cryptomator vaults (optional): Cryptomator desktop app at `/usr/bin/cryptomator` (for example from the AUR) with the tray icon enabled for locking
 
 ## Install
@@ -55,10 +55,10 @@ When `/usr/bin/cryptomator` is executable and Cryptomator's settings file lists 
 ### 1. Install `oppacrypt-cli` and its polkit policy (for VeraCrypt-compatible vaults)
 
 ```bash
-(cd "$(mktemp -d)" && curl -fsSLo install.sh https://raw.githubusercontent.com/hexawulf/oppacrypt-cli/3a86e9e608ce489ed3f2b97459665ee6c6109190/install.sh && echo "9b56c89d79c0281c792e4ff88f36b1ba1663a50fe0fa96ec293061dee857ea4e  install.sh" | sha256sum -c - && OPPACRYPT_POLKIT=1 sh install.sh --version 0.6.1)
+(cd "$(mktemp -d)" && curl -fsSLo install.sh https://raw.githubusercontent.com/hexawulf/oppacrypt-cli/a893638ff65a2b8e433eca8bb8fd2f8784dacce0/install.sh && echo "a6cebdf8f5f9579490d6c752c36c76794fdcb50caa3fa21732e41b0105b5f194  install.sh" | sha256sum -c - && OPPACRYPT_POLKIT=1 sh install.sh --version 0.6.2)
 ```
 
-This downloads the installer of `oppacrypt-cli` 0.6.1 at a fixed commit and runs it only if its checksum matches. The installer checks the binary against the release's `SHA256SUMS`, and uses `sudo` only to copy the binary and the policy into place. With the GitHub CLI installed, write `OPPACRYPT_VERIFY_ATTESTATION=1` before `OPPACRYPT_POLKIT=1` to also check the build attestation.
+This downloads the installer of `oppacrypt-cli` 0.6.2 at a fixed commit and runs it only if its checksum matches. The installer checks the binary against the release's `SHA256SUMS`, and uses `sudo` only to copy the binary and the policy into place. It also makes polkit read the new policy. With the GitHub CLI installed, write `OPPACRYPT_VERIFY_ATTESTATION=1` before `OPPACRYPT_POLKIT=1` to also check the build attestation.
 
 The polkit policy registers three actions for `/usr/local/bin/oppacrypt-cli`:
 
@@ -73,6 +73,15 @@ The polkit policy registers three actions for `/usr/local/bin/oppacrypt-cli`:
 ```bash
 omarchy plugin add https://github.com/hexawulf/oppacrypt.git --enable
 ```
+
+### Updating
+
+```bash
+omarchy plugin update hexawulf.oppacrypt
+omarchy restart shell
+```
+
+The restart is needed because a running shell keeps the plugin code it has loaded. Open vaults stay open.
 
 If `oppacrypt-cli` or the polkit policy is missing or outdated, the panel displays a setup card with the exact install command to copy. The plugin never runs an installer on its own. Your Cryptomator section works even when `oppacrypt-cli` is not installed.
 
@@ -129,4 +138,4 @@ Your vault files remain untouched on disk and can always be opened directly with
 
 Cryptomator is a trademark of Skymatic GmbH; Oppacrypt is an independent project.
 
-MIT licence · **Oppacrypt `1.1.0`** · Erling Wulf Weinreich (0xWulf) · dev@0xwulf.dev
+MIT licence · **Oppacrypt `1.2.0`** · Erling Wulf Weinreich (0xWulf) · dev@0xwulf.dev
