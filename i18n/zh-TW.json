@@ -6,6 +6,7 @@
     "other": "Oppacrypt — 已開啟 %1 個保險庫"
   },
   "panel.closeAll": "全部關閉",
+  "panel.repo": "在 GitHub 上查看 Oppacrypt",
   "panel.add": "新增",
   "panel.create": "建立",
   "panel.refresh": "重新整理",

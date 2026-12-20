@@ -8,6 +8,9 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [1.1.1] - 2026-12-20
 
+### Added
+- A GitHub icon in the panel header opens the project page in the browser.
+
 ### Fixed
 - The padlock never appeared in the bar of a real Omarchy desktop. The shell
   loads the plugin's service and its bar widget at the same time, and the widget

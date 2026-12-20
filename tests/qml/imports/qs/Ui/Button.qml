@@ -4,6 +4,7 @@ import qs.Commons as Commons
 BorderSurface {
   id: btn
   property string text: ""
+  property real iconSize: 16
   property string iconText: ""
   property string tooltipText: ""
   property bool selected: false

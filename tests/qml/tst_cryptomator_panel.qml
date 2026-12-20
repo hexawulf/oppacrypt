@@ -151,6 +151,16 @@ Item {
       compare(findChild(view, "setupCard").visible, true)
       compare(findChild(view, "cryptomatorSection").visible, true)
       compare(findChild(view, "headerCloseAllButton").visible, true)
+      // The repository link sits left of it and opens one fixed address.
+      var repo = findChild(view, "headerRepoButton")
+      compare(repo.visible, true)
+      verify(repo.x + repo.width <= findChild(view, "headerCloseAllButton").x)
+      Quickshell.detachedCalls = []
+      repo.clicked()
+      compare(Quickshell.detachedCalls.length, 1)
+      compare(Quickshell.detachedCalls[0].join(" "), "xdg-open https://github.com/hexawulf/oppacrypt")
+      compare(closedCount, 1)
+      closedCount = 0
 
       // Real key navigation starts at index 0 = first Cryptomator row (locked).
       view.keyTarget.forceActiveFocus()
