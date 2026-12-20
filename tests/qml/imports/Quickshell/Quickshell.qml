@@ -10,6 +10,8 @@ QtObject {
   property var fileErrors: ({})
   property var missingPrograms: []
 
+  signal fileChangedNotification(string changedPath)
+
   function reset() {
     envMap = { "HOME": "/home/alex", "XDG_CONFIG_HOME": "" }
     detachedCalls = []
@@ -27,5 +29,9 @@ QtObject {
 
   function execDetached(argv) {
     detachedCalls = detachedCalls.concat([argv.slice ? argv.slice(0) : argv])
+  }
+
+  function notifyFileChanged(path) {
+    fileChangedNotification(String(path || ""))
   }
 }

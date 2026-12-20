@@ -45,6 +45,15 @@ Item {
   readonly property var setupInfo: Model.setupState(cliFound, cliVersion, policyFound)
   readonly property bool needsSetup: probed && setupInfo.needed
 
+  // Cryptomator backend (reads settings, observes tray menu, reads mountinfo on demand).
+  readonly property alias cryptomator: cmBackend
+  readonly property bool cryptomatorPresent: cmBackend.present
+  readonly property var cryptomatorRows: cmBackend.rows
+  readonly property bool cryptomatorTrayUsable: cmBackend.trayUsable
+  readonly property bool cryptomatorLabelsDamaged: cmBackend.labelsFileDamaged
+  readonly property string cryptomatorLabelsError: cmBackend.labelsFileError
+  readonly property bool hasCryptomatorLockableOpen: cmBackend.hasLockableOpen
+
   // Vault configuration & live status.
   property var configuredVaults: []
   property bool vaultsFileDamaged: false
@@ -54,7 +63,7 @@ Item {
   property var vaultStatuses: []
   property var rows: []
   property int currentUid: _uidOverride >= 0 ? _uidOverride : -1
-  readonly property int openCount: openVaults.length
+  readonly property int openCount: openVaults.length + cmBackend.openCount
 
   // Privileged operation state (strictly one at a time).
   property bool busy: false
@@ -77,6 +86,10 @@ Item {
   property string _lockNotice: ""
   property bool _closeAllForLock: false
   property bool _sessionLocked: false
+  property bool _lockOppacryptDone: true
+  property bool _lockCmDone: true
+  property var _lockOppacryptFailedNames: []
+  property var _lockCmStillOpenNames: []
   property var _existsCallback: null
 
   signal operationFinished(string action, int exitCode, string kind, bool focusPassword)
@@ -133,6 +146,7 @@ Item {
       uidProc.launch()
     }
     probeEnvironment()
+    cmBackend.refreshAll()
   }
 
   function probeEnvironment() {
@@ -337,17 +351,29 @@ Item {
   }
 
   function closeAllOwnedVaults(forLock) {
-    if (busy || privProc.running) {
-      if (forLock) return false
-      return rejectWhileBusy("close-all")
+    if (!forLock) {
+      if (busy || privProc.running) {
+        return rejectWhileBusy("close-all")
+      }
+      cmBackend.lockAllOpen(false)
+    } else if (busy || privProc.running) {
+      return false
     }
     var targets = []
-    for (let i = 0; i < openVaults.length; i++) {
-      let ov = openVaults[i]
-      let owned = currentUid < 0 ? (ov.uid !== null) : (ov.uid === currentUid)
-      if (owned) targets.push(ov.name)
+    if (cliFound && !setupInfo.needed) {
+      for (let i = 0; i < openVaults.length; i++) {
+        let ov = openVaults[i]
+        let owned = currentUid < 0 ? (ov.uid !== null) : (ov.uid === currentUid)
+        if (owned) targets.push(ov.name)
+      }
     }
-    if (targets.length === 0) return true
+    if (targets.length === 0) {
+      if (forLock) {
+        _lockOppacryptDone = true
+        _maybeEmitLockNotice()
+      }
+      return true
+    }
     _closeQueue = targets.slice(1)
     _closeFailures = []
     _closeAllForLock = forLock === true
@@ -402,8 +428,9 @@ Item {
         detail: mapped.detail
       }
       if (wasLock) {
-        _lockNotice = failures.map(function(f) { return f.name }).join(", ")
-        notificationRequested()
+        _lockOppacryptFailedNames = failures.map(function(f) { return f.name })
+        _lockOppacryptDone = true
+        _maybeEmitLockNotice()
       }
       operationFinished("close-all", worst.code, mapped.kind, false)
     } else {
@@ -416,9 +443,51 @@ Item {
         messageKey: "",
         detail: ""
       }
+      if (wasLock) {
+        _lockOppacryptFailedNames = []
+        _lockOppacryptDone = true
+        _maybeEmitLockNotice()
+      }
       operationFinished("close-all", 0, "ok", false)
     }
     refreshStatus()
+  }
+
+  function _maybeEmitLockNotice() {
+    if (!_lockOppacryptDone || !_lockCmDone) return
+    var all = _lockOppacryptFailedNames.concat(_lockCmStillOpenNames)
+    _lockOppacryptFailedNames = []
+    _lockCmStillOpenNames = []
+    if (all.length > 0 && _sessionLocked) {
+      _lockNotice = all.join(", ")
+      notificationRequested()
+    }
+  }
+
+  function _onCryptomatorLockCheckFinished(stillOpen) {
+    _lockCmStillOpenNames = Array.isArray(stillOpen) ? stillOpen : []
+    _lockCmDone = true
+    _maybeEmitLockNotice()
+  }
+
+  function unlockCryptomator(vaultId) {
+    return cmBackend.unlockVault(vaultId)
+  }
+
+  function lockCryptomator(vaultId) {
+    return cmBackend.lockVault(vaultId)
+  }
+
+  function showCryptomatorInApp(vaultId) {
+    return cmBackend.showInApp(vaultId)
+  }
+
+  function openCryptomatorFolder(vaultId) {
+    return cmBackend.openFolder(vaultId)
+  }
+
+  function setCryptomatorLabel(vaultId, label) {
+    return cmBackend.setLabel(vaultId, label)
   }
 
   function takeLockNotice() {
@@ -494,13 +563,26 @@ Item {
     if (nowLocked) {
       clearTransientState()
       wipeRequested()
-      if (closeOnLock && cliFound && !setupInfo.needed) {
-        // Ask first what is open. While an operation runs, its end asks again.
-        _lockClosePending = true
-        refreshStatus()
+      if (closeOnLock) {
+        _lockOppacryptFailedNames = []
+        _lockCmStillOpenNames = []
+        let oppActive = cliFound && !setupInfo.needed
+        _lockOppacryptDone = !oppActive
+        let cmRes = cmBackend.lockAllOpen(true)
+        _lockCmDone = !cmRes.waiting
+        if (oppActive) {
+          // Ask first what is open. While an operation runs, its end asks again.
+          _lockClosePending = true
+          refreshStatus()
+        }
       }
     } else {
       _lockClosePending = false
+      cmBackend.cancelLockCheck()
+      _lockOppacryptDone = true
+      _lockCmDone = true
+      _lockOppacryptFailedNames = []
+      _lockCmStillOpenNames = []
     }
   }
 
@@ -520,6 +602,37 @@ Item {
     repeat: true
     running: root.panelOpen && root.probed && !root.needsSetup && !root.busy
     onTriggered: root.refreshStatus()
+  }
+
+  CryptomatorBackend {
+    id: cmBackend
+    autoInit: false
+    onRowsChanged: root.vaultsChanged()
+    onStateChangedNotice: function(messageKey) {
+      root.lastResult = {
+        action: "cryptomator",
+        exitCode: 1,
+        kind: "stale",
+        neutral: false,
+        focusPassword: false,
+        messageKey: messageKey,
+        detail: ""
+      }
+    }
+    onLockCheckFinished: function(stillOpen) {
+      root._onCryptomatorLockCheckFinished(stillOpen)
+    }
+    onSaveFailed: {
+      root.lastResult = {
+        action: "save",
+        exitCode: 1,
+        kind: "error",
+        neutral: false,
+        focusPassword: false,
+        messageKey: "cryptomator.labelsSaveFailed",
+        detail: ""
+      }
+    }
   }
 
   // The CLI keeps one file per open vault in /run/oppacrypt. The directory
