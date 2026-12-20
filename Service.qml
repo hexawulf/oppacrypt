@@ -685,23 +685,6 @@ Item {
     if (_autoInit && probed && !busy) refreshStatus()
   }
 
-  // Quickshell never emits exited for a program it could not start; it only
-  // takes running back. Without this, a missing program would wait forever.
-  component Job: Process {
-    property bool _launched: false
-    signal failedToStart()
-    function launch() {
-      _launched = true
-      running = true
-    }
-    onStarted: _launched = false
-    onRunningChanged: {
-      if (running || !_launched) return
-      _launched = false
-      failedToStart()
-    }
-  }
-
   FileView {
     id: policyCheckView
     path: ""

@@ -6,6 +6,15 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-20
+
+### Fixed
+- The padlock never appeared in the bar of a real Omarchy desktop. The shell
+  loads the plugin's service and its bar widget at the same time, and the widget
+  failed with "Job is not a type". All earlier versions have this error.
+- After a first install, polkit did not know the new policy until its next
+  restart. Both setup commands now make polkit read it.
+
 ## [1.1.0] - 2026-12-20
 
 Ready for the Omarchy plugin marketplace.

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "hexawulf.oppacrypt",
   "name": "Oppacrypt",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "Erling Wulf Weinreich (0xWulf)",
   "license": "MIT",
   "description": "List, open, close and create encrypted vaults through oppacrypt-cli and Cryptomator.",

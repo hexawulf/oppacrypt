@@ -11,7 +11,8 @@ const ROOT = path.resolve(__dirname, '..');
 function shippedQmlFiles() {
   const files = [
     path.join(ROOT, 'Panel.qml'),
-    path.join(ROOT, 'Service.qml')
+    path.join(ROOT, 'Service.qml'),
+    path.join(ROOT, 'Job.qml')
   ];
   const compDir = path.join(ROOT, 'components');
   for (const name of fs.readdirSync(compDir)) {
@@ -41,7 +42,7 @@ test('install commands never run an unchecked download', () => {
   }
   const cmd = Model.INSTALL_COMMAND;
   assert.match(cmd, /oppacrypt-cli\/[0-9a-f]{40}\/install\.sh && echo "[0-9a-f]{64} {2}install\.sh" \| sha256sum -c - && /);
-  assert.match(cmd, /sh install\.sh --version \d+\.\d+\.\d+\)$/);
+  assert.match(cmd, /sh install\.sh --version \d+\.\d+\.\d+ && sudo systemctl reload polkit\)$/);
   const version = cmd.match(/--version (\d+\.\d+\.\d+)/)[1];
   assert.ok(Model.compareSemver(version, Model.MIN_CLI_VERSION) >= 0);
   assert.ok(readme.includes(cmd), 'README and setup card show different commands');
@@ -51,7 +52,14 @@ test('a missing policy is installed from the CLI on disk, without a download', (
   const cmd = Model.setupState(true, '9.9.9', false).command;
   assert.equal(/curl|wget|https?:/.test(cmd), false);
   assert.ok(cmd.startsWith(Model.CLI_PATH + ' polkit-policy | sudo install '));
-  assert.ok(cmd.endsWith(' /dev/stdin ' + Model.POLICY_PATH));
+  assert.ok(cmd.endsWith(' /dev/stdin ' + Model.POLICY_PATH + ' && sudo systemctl reload polkit'));
+});
+
+// The shell loads service and widget at the same time. An inline component in
+// the file they share then breaks the widget (tests/e2e/real-shell.sh).
+test('Service.qml declares no inline component', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'Service.qml'), 'utf8');
+  assert.equal(/^\s*component\s+\w+\s*:/m.test(src), false);
 });
 
 test('shipped QML keeps CLI/policy paths readonly and never calls sudo or test-launcher', () => {
