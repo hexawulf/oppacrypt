@@ -74,6 +74,15 @@ The polkit policy registers three actions for `/usr/local/bin/oppacrypt-cli`:
 omarchy plugin add https://github.com/hexawulf/oppacrypt.git --enable
 ```
 
+### Updating
+
+```bash
+omarchy plugin update hexawulf.oppacrypt
+omarchy restart shell
+```
+
+The restart is needed because a running shell keeps the plugin code it has loaded. Open vaults stay open.
+
 If `oppacrypt-cli` or the polkit policy is missing or outdated, the panel displays a setup card with the exact install command to copy. The plugin never runs an installer on its own. Your Cryptomator section works even when `oppacrypt-cli` is not installed.
 
 ## Keyboard shortcuts

@@ -14,9 +14,8 @@ and [Semantic Versioning](https://semver.org/).
 ### Fixed
 - The padlock never appeared in the bar of a real Omarchy desktop. The shell
   loads the plugin's service and its bar widget at the same time, and the widget
-  failed with "Job is not a type". All earlier versions have this error. If you
-  update from one of them, run `omarchy restart shell` once: a running shell
-  keeps the old code.
+  failed with "Job is not a type". All earlier versions have this error. After
+  an update, run `omarchy restart shell`: a running shell keeps the old code.
 - Before and while the system popup asks for a password, the panel says that it
   wants the sudo password, not the vault password.
 - The path field says that the path needs a file name, and the messages for a
