@@ -1,0 +1,9 @@
+# Never commit vault files, build artifacts, or local test output
+*.vc
+*.tmp
+node_modules/
+coverage/
+dist/
+release/
+tests/look/out/
+.DS_Store
