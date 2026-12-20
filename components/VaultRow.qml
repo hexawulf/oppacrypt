@@ -86,7 +86,7 @@ BorderSurface {
       ColumnLayout {
         Layout.fillWidth: true
         spacing: Style.space(2)
-        opacity: root.isDimmed ? 0.65 : 1.0
+        opacity: root.isDimmed ? 0.86 : 1.0
 
         PlainText {
           objectName: "vaultRowLabel"
@@ -94,6 +94,7 @@ BorderSurface {
           text: root.row ? Model.sanitizeText(root.row.label) : ""
           font.pixelSize: Style.font.body
           font.bold: true
+          font.italic: root.isDimmed
           elide: Text.ElideRight
         }
 
@@ -103,7 +104,7 @@ BorderSurface {
           text: root.row ? Model.sanitizeText(root.row.displayPath) : ""
           font.pixelSize: Style.font.caption
           elide: Text.ElideMiddle
-          opacity: 0.8
+          opacity: 0.85
         }
 
         PlainText {
@@ -111,27 +112,26 @@ BorderSurface {
           Layout.fillWidth: true
           text: root.stateLabel
           font.pixelSize: Style.font.caption
-          color: root.isOpen ? Model.TEAL_ACCENT : Commons.Color.popups.text
+          color: Commons.Color.popups.text
           font.bold: root.isOpen
+          font.italic: root.isDimmed
           wrapMode: Text.WordWrap
           opacity: root.isOpen ? 1.0 : 0.85
         }
       }
 
-      // Action buttons on trailing side.
+      // Compact trailing controls so long/German labels never get squeezed.
       RowLayout {
         Layout.alignment: Qt.AlignVCenter
         spacing: Style.space(4)
 
-        Button {
+        PanelActionButton {
           objectName: "rowFolderButton"
           visible: !!(root.row && root.row.canOpenFolder)
-          text: Model.neutralizeMarkup(root.strings.t("row.openFolder"))
+          iconText: "\u{F024B}"
+          tooltipText: Model.neutralizeMarkup(root.strings.t("row.openFolder"))
           bordered: true
           enabled: !root.disabled
-          fontSize: Style.font.caption
-          horizontalPadding: Style.space(8)
-          verticalPadding: Style.space(4)
           onClicked: root.folderRequested()
         }
 
@@ -160,18 +160,6 @@ BorderSurface {
         }
 
         Button {
-          objectName: "rowAddButton"
-          visible: !!(root.row && root.row.canAdd)
-          text: Model.neutralizeMarkup(root.strings.t("row.addToList"))
-          bordered: true
-          enabled: !root.disabled
-          fontSize: Style.font.caption
-          horizontalPadding: Style.space(8)
-          verticalPadding: Style.space(4)
-          onClicked: root.addRequested()
-        }
-
-        Button {
           objectName: "rowMoreButton"
           visible: !!(root.row && (root.row.canOpen || root.row.canRemove))
           text: "⋯"
@@ -186,17 +174,30 @@ BorderSurface {
       }
     }
 
-    // Secondary inline menu (open read-only, remove from list).
+    // Secondary action strip: always shown for untracked open vaults ("Add to list"),
+    // or toggled via "⋯" for "Open read-only" / "Remove from list".
     RowLayout {
-      visible: root.menuOpen && !!(root.row && (root.row.canOpen || root.row.canRemove))
+      visible: !!(root.row && (root.row.canAdd || (root.menuOpen && (root.row.canOpen || root.row.canRemove))))
       Layout.fillWidth: true
       spacing: Style.space(6)
 
       Item { Layout.fillWidth: true }
 
       Button {
+        objectName: "rowAddButton"
+        visible: !!(root.row && root.row.canAdd)
+        text: Model.neutralizeMarkup(root.strings.t("row.addToList"))
+        bordered: true
+        enabled: !root.disabled
+        fontSize: Style.font.caption
+        horizontalPadding: Style.space(8)
+        verticalPadding: Style.space(4)
+        onClicked: root.addRequested()
+      }
+
+      Button {
         objectName: "rowOpenRoButton"
-        visible: !!(root.row && root.row.canOpen)
+        visible: root.menuOpen && !!(root.row && root.row.canOpen)
         text: Model.neutralizeMarkup(root.strings.t("row.openReadOnly"))
         bordered: true
         enabled: !root.disabled
@@ -208,7 +209,7 @@ BorderSurface {
 
       Button {
         objectName: "rowRemoveButton"
-        visible: !!(root.row && root.row.canRemove)
+        visible: root.menuOpen && !!(root.row && root.row.canRemove)
         text: Model.neutralizeMarkup(root.strings.t("row.remove"))
         bordered: true
         enabled: !root.disabled
