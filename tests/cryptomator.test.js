@@ -399,3 +399,21 @@ test('describeMenuEntry copies a live entry and survives half-built ones', () =>
   assert.equal(CM.describeMenuEntry({ modelData: null }), null);
   assert.equal(CM.describeMenuEntry(null), null);
 });
+
+test('a name that appears twice in the menu is never clicked', () => {
+  const menu = [
+    { text: '* a', isSeparator: false, hasChildren: true, children: ['Lock', 'Reveal'] },
+    { text: 'a', isSeparator: false, hasChildren: true, children: ['Unlock'] },
+  ];
+  assert.equal(CM.findMenuAction(menu, 'a', 'lock', false).ok, false);
+  assert.equal(CM.findMenuAction(menu.slice().reverse(), 'a', 'unlock', false).ok, false);
+  assert.equal(CM.findMenuAction(menu.slice(0, 1), 'a', 'lock', false).ok, true);
+});
+
+test('valid settings above the size limit are refused', () => {
+  const json = JSON.stringify({ directories: [{ id: 'a', path: '/home/alex/a', displayName: 'a' }] });
+  assert.equal(CM.parseSettingsJson(json).ok, true);
+  const res = CM.parseSettingsJson(json + ' '.repeat(CM.MAX_SETTINGS_BYTES));
+  assert.equal(res.ok, false);
+  assert.match(res.reason, /limit/);
+});

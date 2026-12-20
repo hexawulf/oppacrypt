@@ -130,6 +130,25 @@ Item {
       compare(n[0], "slow")
     }
 
+    function test_lockClicksTheRightVault() {
+      var clicked = []
+      function entry(name) { return { text: "* " + name, children: [{ text: "Lock", onTriggered: function() { clicked.push(name) } }, "Reveal"] } }
+      var svc = make({
+        vaults: [{ id: "a", path: "/home/alex/a", displayName: "A" }, { id: "b", path: "/home/alex/b", displayName: "B" }],
+        items: [tray([entry("A"), entry("B")])]
+      })
+      svc.lockCryptomator("b")
+      compare(clicked.join(), "B")
+    }
+
+    function test_openVaultIsNotUnlockedAgainWithoutTheTray() {
+      var svc = make({ vaults: [{ id: "a", path: "/home/alex/a", displayName: "A" }], mounts: [mountBase + "A"] })
+      compare(svc.cryptomatorRows[0].state, "open-nolock")
+      var res = svc.unlockCryptomator("a")
+      compare(res.ok, false)
+      compare(res.action, "stale")
+    }
+
     function test_menuIsLeftAloneWithoutTheApp() {
       var svc = make({ noApp: true, vaults: [], items: [tray([{ text: "x", children: ["Unlock"] }])] })
       compare(svc.cryptomator.menuEntries.length, 0)

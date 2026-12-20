@@ -8,39 +8,29 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [1.0.0] - 2026-12-20
 
-Adds native Cryptomator desktop vault integration alongside VeraCrypt-compatible
-`oppacrypt-cli` vaults while keeping full rollback compatibility with v0.9.0.
+Your Cryptomator vaults now appear in the panel next to your VeraCrypt-compatible
+ones.
 
 ### Added
-- Pure Cryptomator model (`lib/Cryptomator.js`) with bounded parsing of
-  `~/.config/Cryptomator/settings.json` (fallback `~/.Cryptomator/settings.json`),
-  `/proc/self/mountinfo` (`fuse.fuse-nio-adapter` with single-pass octal unescaping),
-  locale-independent tray menu matching, and `cryptomator.json` label validation,
-  covered by the Node.js coverage gate (>= 95 % lines, >= 90 % branches).
-- `CryptomatorBackend.qml` observing `org.cryptomator.Cryptomator` via
-  `Quickshell.Services.SystemTray` and `QsMenuOpener` with zero polling, click-time
-  re-verification, detached `/usr/bin/cryptomator <path>` cold-start/show launches,
-  fresh mountinfo verification before `xdg-open`, and atomic mode-`0600` custom
-  label persistence in `${XDG_CONFIG_HOME:-$HOME/.config}/oppacrypt/cryptomator.json`.
-- **Cryptomator** panel section (`components/CryptomatorRow.qml`,
-  `components/LabelForm.qml`, `components/VaultPanelContent.qml`) working both
-  alongside Oppacrypt vaults and independently when `oppacrypt-cli` is not set up,
-  with unified `↑↓`/`j k`/`Enter`/`Esc` keyboard navigation, panel auto-close on
-  Unlock and "Show in Cryptomator", and combined open counts across bar icon,
-  tooltip, header, and "Close all".
-- Unified `closeOnLock` handling across both Oppacrypt and Cryptomator vaults
-  with a single-shot 5 s post-lock verification timer (cancelled on early unlock)
-  and at most one combined notification per screen lock across multiple monitors.
-- Full English (`en`), German (`de`, using Cryptomator's `Sperren`/`Entsperren`),
-  and Traditional Chinese (`zh-TW`, using Cryptomator's `鎖定`/`解鎖`) catalogs.
-- SystemTray / QsMenuOpener QML test stubs with click auditing, v0.9.0 rollback
-  byte-equality test (`tests/rollback.test.js`), extended 60 s idle check with
-  positive-control verification, and offscreen dual-theme renders (`docs/screenshots/cryptomator-dark.png`).
+- **Cryptomator section:** lists the vaults set up in the Cryptomator desktop app,
+  with Unlock, Lock and a button for the open folder. It also works without
+  `oppacrypt-cli`. Oppacrypt never sees a Cryptomator password: Cryptomator asks
+  for it in its own window.
+- **Own labels:** give a Cryptomator vault another name in Oppacrypt under
+  `⋯` → **Change label…**. Cryptomator's own files are never changed.
+- The padlock, the open count, **Close all** and the keyboard cover both kinds.
+- `closeOnLock` also locks Cryptomator vaults when the screen locks. One
+  notification names every vault that stayed open, for example because a file is
+  in use.
+- All new texts in English, German and Traditional Chinese.
 
-### Unchanged
-- `vaults.json` keeps its exact v0.9.0 schema and byte format so rolling back
-  to v0.9.0 works without errors.
-- Without Cryptomator installed, the panel looks and behaves identically to v0.9.0.
+### Notes
+- Locking needs Cryptomator's tray icon (Cryptomator's settings). The Flatpak
+  version is not supported.
+- Two Cryptomator vaults with the same name cannot be told apart in its menu, so
+  Oppacrypt does not unlock or lock them.
+- `vaults.json` is unchanged: you can go back to 0.9.0 at any time. Without
+  Cryptomator, the panel looks and works as in 0.9.0.
 
 ## [0.9.0] - 2026-12-20
 
