@@ -20,6 +20,7 @@ chmod 0700 "$WORK/rt"
 
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 ln -s "$PLUGIN_ROOT/Service.qml" "$WORK/cfg/Service.qml"
+ln -s "$PLUGIN_ROOT/CryptomatorBackend.qml" "$WORK/cfg/CryptomatorBackend.qml"
 ln -s "$PLUGIN_ROOT/lib" "$WORK/cfg/lib"
 cp "$SCRIPT_DIR/idle_harness.qml" "$WORK/cfg/shell.qml"
 echo '{"version":1,"vaults":[]}' >"$WORK/home/.config/vaults.json"
@@ -47,7 +48,9 @@ env -u WAYLAND_DISPLAY \
   HOME="$WORK/home" \
   XDG_RUNTIME_DIR="$WORK/rt" \
   IDLE_MS="$(( IDLE_SEC * 1000 ))" \
+  IDLE_POSITIVE_CONTROL="${IDLE_POSITIVE_CONTROL:-0}" \
   IDLE_CLI="$WORK/cli" IDLE_POLICY="$WORK/policy" IDLE_CONFIG="$WORK/home/.config/vaults.json" \
+  IDLE_CM_BIN="/nonexistent-cryptomator" \
   IDLE_RUN_DIR="$WORK/run" IDLE_CALLS="$WORK/calls" \
   QT_QPA_PLATFORM=offscreen \
   QT_QUICK_BACKEND=software \
@@ -86,6 +89,7 @@ grep -o 'IDLE_SUMMARY.*' "$WORK/qs.log"
 echo "IDLE_PROC_CHECK samples=$samples samplesWithChildren=$children cliCallsWhileIdle=$(( calls_after - calls_before ))"
 (( children == 0 && calls_after == calls_before )) || fail "something ran while idle"
 if grep -q 'serviceTimers=0' "$WORK/qs.log"; then fail "the check did not find the service's timer"; fi
+if grep -q 'serviceTimers=1 ' "$WORK/qs.log"; then fail "the check did not find CryptomatorBackend's timer"; fi
 grep -q 'serviceActiveTimers=0' "$WORK/qs.log" || fail "a service timer ran while idle"
 echo "PASS: 0 timers, 0 child processes and 0 CLI calls in ${IDLE_SEC} s"
 

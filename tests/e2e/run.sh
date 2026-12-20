@@ -20,6 +20,7 @@ chmod 0700 "$RUN_RT"
 
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 ln -s "$PLUGIN_ROOT/Service.qml" "$CFG/Service.qml"
+ln -s "$PLUGIN_ROOT/CryptomatorBackend.qml" "$CFG/CryptomatorBackend.qml"
 ln -s "$PLUGIN_ROOT/lib" "$CFG/lib"
 cp "$SCRIPT_DIR/e2e_harness.qml" "$CFG/shell.qml"
 

@@ -17,8 +17,9 @@ Item {
   readonly property Item keyTarget: mode === "password" ? passwordPrompt.inputItem
     : mode === "add" ? addForm.inputItem
     : mode === "create" ? createForm.inputItem
+    : mode === "cm-label" ? labelForm.inputItem
     : keyCatcher
-  // list | password | add | create
+  // list | password | add | create | cm-label
   property string mode: "list"
   property int selectedIndex: 0
   property int menuRowIndex: -1
@@ -38,12 +39,23 @@ Item {
   implicitHeight: mainColumn.implicitHeight
 
   readonly property var rows: service && service.rows ? service.rows : []
+  readonly property var oppaRows: (!root.needsSetup && service && service.rows) ? service.rows : []
+  readonly property var cmRows: (service && service.cryptomatorRows) ? service.cryptomatorRows : []
+  readonly property bool hasCryptomator: cmRows.length > 0
+  readonly property int totalRows: oppaRows.length + cmRows.length
   readonly property bool hasOwnedOpen: {
     for (let i = 0; i < rows.length; i++) {
       if (rows[i] && rows[i].canClose) return true
     }
     return false
   }
+  readonly property bool hasCmLockableOpen: {
+    for (let i = 0; i < cmRows.length; i++) {
+      if (cmRows[i] && cmRows[i].canClose) return true
+    }
+    return false
+  }
+  readonly property bool hasAnyClosableOpen: (!root.needsSetup && hasOwnedOpen) || hasCmLockableOpen
   readonly property bool isBusy: !!(service && service.busy)
   readonly property bool needsSetup: !!(service && service.needsSetup)
 
@@ -53,17 +65,19 @@ Item {
   }
 
   function clampSelection() {
-    if (rows.length === 0) {
+    if (totalRows === 0) {
       selectedIndex = 0
       menuRowIndex = -1
-    } else if (selectedIndex >= rows.length) {
-      selectedIndex = rows.length - 1
+    } else if (selectedIndex >= totalRows) {
+      selectedIndex = totalRows - 1
     } else if (selectedIndex < 0) {
       selectedIndex = 0
     }
   }
 
   onRowsChanged: clampSelection()
+  onCmRowsChanged: clampSelection()
+  onNeedsSetupChanged: clampSelection()
 
   function resetToList() {
     mode = "list"
@@ -74,7 +88,16 @@ Item {
     unlockReadOnly = false
     passwordPrompt.clearField()
     createForm.clearPasswords()
+    labelForm.clearForm()
     keyCatcher.forceActiveFocus()
+  }
+
+  function openLabelMode(row) {
+    if (!row || isBusy || (service && service.cryptomatorLabelsDamaged)) return
+    if (service && typeof service.clearLastResult === "function") service.clearLastResult()
+    menuRowIndex = -1
+    mode = "cm-label"
+    labelForm.openForRow(row)
   }
 
   function beginUnlock(row, readOnly) {
@@ -118,21 +141,65 @@ Item {
     root.closePanelRequested()
   }
 
-  function moveCursor(dy) {
-    if (mode !== "list" || isBusy || rows.length === 0) return
+  function unlockCryptomatorRow(row) {
+    if (!row || isBusy || !service || typeof service.unlockCryptomator !== "function") return
+    if (typeof service.clearLastResult === "function") service.clearLastResult()
     menuRowIndex = -1
-    selectedIndex = Math.max(0, Math.min(rows.length - 1, selectedIndex + dy))
+    let res = service.unlockCryptomator(row.id)
+    if (res && res.ok) {
+      root.closePanelRequested()
+    }
+  }
+
+  function lockCryptomatorRow(row) {
+    if (!row || isBusy || !service || typeof service.lockCryptomator !== "function") return
+    if (typeof service.clearLastResult === "function") service.clearLastResult()
+    menuRowIndex = -1
+    service.lockCryptomator(row.id)
+  }
+
+  function showCryptomatorRow(row) {
+    if (!row || isBusy || !service || typeof service.showCryptomatorInApp !== "function") return
+    if (typeof service.clearLastResult === "function") service.clearLastResult()
+    menuRowIndex = -1
+    let res = service.showCryptomatorInApp(row.id)
+    if (res && res.ok) {
+      root.closePanelRequested()
+    }
+  }
+
+  function openCryptomatorFolderRow(row) {
+    if (!row || isBusy || !service || typeof service.openCryptomatorFolder !== "function") return
+    service.openCryptomatorFolder(row.id)
+  }
+
+  function moveCursor(dy) {
+    if (mode !== "list" || isBusy || totalRows === 0) return
+    menuRowIndex = -1
+    selectedIndex = Math.max(0, Math.min(totalRows - 1, selectedIndex + dy))
   }
 
   function activateSelected() {
-    if (mode !== "list" || isBusy || rows.length === 0) return
+    if (mode !== "list" || isBusy || totalRows === 0) return
     clampSelection()
-    var row = rows[selectedIndex]
-    if (!row) return
-    if (row.canClose) {
-      service.closeVault(row.name)
-    } else if (row.canOpen) {
-      beginUnlock(row, row.readOnlyDefault === true)
+    if (selectedIndex < oppaRows.length) {
+      let row = oppaRows[selectedIndex]
+      if (!row) return
+      if (row.canClose) {
+        service.closeVault(row.name)
+      } else if (row.canOpen) {
+        beginUnlock(row, row.readOnlyDefault === true)
+      }
+      return
+    }
+    let cm = cmRows[selectedIndex - oppaRows.length]
+    if (!cm) return
+    if (cm.canClose) {
+      lockCryptomatorRow(cm)
+    } else if (cm.canOpen) {
+      unlockCryptomatorRow(cm)
+    } else if (cm.canShowInApp) {
+      showCryptomatorRow(cm)
     }
   }
 
@@ -172,17 +239,17 @@ Item {
   PanelKeyCatcher {
     id: keyCatcher
     anchors.fill: parent
-    blocked: root.mode === "password" || root.mode === "add" || root.mode === "create"
+    blocked: root.mode === "password" || root.mode === "add" || root.mode === "create" || root.mode === "cm-label"
     onMoveRequested: function(dx, dy) {
       if (dy !== 0) root.moveCursor(dy)
     }
     onActivateRequested: root.activateSelected()
     onCloseRequested: root.handleEscape()
     onTextKey: function(text, modifiers) {
-      if (root.mode !== "list" || root.isBusy || root.needsSetup) return
-      if (text === "a") root.openAddMode()
-      else if (text === "n") root.openCreateMode()
-      else if (text === "r" && root.service) root.service.probeAndRefresh()
+      if (root.mode !== "list" || root.isBusy) return
+      if (!root.needsSetup && text === "a") root.openAddMode()
+      else if (!root.needsSetup && text === "n") root.openCreateMode()
+      else if (text === "r" && (!root.needsSetup || root.hasCryptomator) && root.service) root.service.probeAndRefresh()
     }
   }
 
@@ -240,7 +307,7 @@ Item {
 
       Button {
         objectName: "headerCloseAllButton"
-        visible: !root.needsSetup && !root.isBusy && root.mode === "list" && root.hasOwnedOpen
+        visible: !root.isBusy && root.mode === "list" && root.hasAnyClosableOpen
         text: Model.neutralizeMarkup(tr.t("panel.closeAll"))
         bordered: true
         enabled: !root.isBusy
@@ -279,6 +346,26 @@ Item {
         anchors.fill: parent
         anchors.margins: Style.space(5)
         text: tr.t("vaults.damaged").arg(Model.sanitizeText(root.service ? root.service.vaultsFileError : ""))
+        font.pixelSize: Style.font.caption
+        wrapMode: Text.WordWrap
+      }
+    }
+
+    // Damaged cryptomator.json warning banner (never overwrites; disables label editing).
+    BorderSurface {
+      objectName: "damagedCmLabelsBanner"
+      visible: root.hasCryptomator && !!(root.service && root.service.cryptomatorLabelsDamaged)
+      Layout.fillWidth: true
+      implicitHeight: cmDmgText.implicitHeight + Style.space(10)
+      radius: Style.cornerRadius
+      color: Qt.rgba(Commons.Color.urgent.r, Commons.Color.urgent.g, Commons.Color.urgent.b, 0.16)
+      borderSpec: Border.flat(Commons.Color.urgent, 1)
+
+      PlainText {
+        id: cmDmgText
+        anchors.fill: parent
+        anchors.margins: Style.space(5)
+        text: tr.t("cryptomator.labelsDamaged").arg(Model.sanitizeText(root.service ? root.service.cryptomatorLabelsError : ""))
         font.pixelSize: Style.font.caption
         wrapMode: Text.WordWrap
       }
@@ -413,7 +500,7 @@ Item {
     // 1. Setup card when CLI or polkit policy is missing/outdated.
     SetupCard {
       objectName: "setupCard"
-      visible: root.needsSetup && !root.isBusy
+      visible: root.needsSetup && !root.isBusy && root.mode === "list"
       Layout.fillWidth: true
       setupInfo: root.service ? root.service.setupInfo : null
       strings: tr
@@ -465,10 +552,22 @@ Item {
       onCancelled: root.resetToList()
     }
 
-    // 4. Empty state when no vaults are configured and none are open.
+    // 3b. Cryptomator custom label form (§2.3).
+    LabelForm {
+      id: labelForm
+      objectName: "cmLabelForm"
+      visible: !root.isBusy && root.mode === "cm-label"
+      Layout.fillWidth: true
+      service: root.service
+      strings: tr
+      onSubmitted: root.resetToList()
+      onCancelled: root.resetToList()
+    }
+
+    // 4. Empty state when no Oppacrypt vaults are configured and no Cryptomator vaults exist.
     ColumnLayout {
       objectName: "emptyState"
-      visible: !root.needsSetup && !root.isBusy && root.mode === "list" && root.rows.length === 0
+      visible: !root.needsSetup && !root.isBusy && root.mode === "list" && root.rows.length === 0 && !root.hasCryptomator
       Layout.fillWidth: true
       spacing: Style.space(10)
 
@@ -524,6 +623,33 @@ Item {
           onClicked: root.openCreateMode()
         }
       }
+    }
+
+    // 4b. Compact Oppacrypt buttons when only Cryptomator vaults exist (§2.4).
+    RowLayout {
+      objectName: "compactOppacryptEmpty"
+      visible: !root.needsSetup && !root.isBusy && root.mode === "list" && root.rows.length === 0 && root.hasCryptomator
+      Layout.fillWidth: true
+      spacing: Style.space(8)
+
+      Button {
+        objectName: "compactAddButton"
+        text: Model.neutralizeMarkup(tr.t("empty.add"))
+        bordered: true
+        focusable: true
+        enabled: !(root.service && root.service.vaultsFileDamaged)
+        onClicked: root.openAddMode()
+      }
+
+      Button {
+        objectName: "compactCreateButton"
+        text: Model.neutralizeMarkup(tr.t("empty.create"))
+        bordered: true
+        focusable: true
+        onClicked: root.openCreateMode()
+      }
+
+      Item { Layout.fillWidth: true }
     }
 
     // 5. Vault list state.
@@ -590,13 +716,54 @@ Item {
       }
     }
 
+    // 6. Cryptomator section (shown below Oppacrypt rows or below SetupCard;
+    // completely absent when no Cryptomator vaults are present, D5).
+    ColumnLayout {
+      objectName: "cryptomatorSection"
+      visible: !root.isBusy && root.mode === "list" && root.hasCryptomator
+      Layout.fillWidth: true
+      spacing: Style.space(6)
+
+      PanelSeparator {
+        Layout.fillWidth: true
+      }
+
+      PanelSectionHeader {
+        objectName: "cryptomatorSectionHeader"
+        Layout.fillWidth: true
+        text: tr.t("cryptomator.section")
+      }
+
+      Repeater {
+        model: root.cmRows
+        delegate: CryptomatorRow {
+          required property var modelData
+          required property int index
+          readonly property int flatIndex: root.oppaRows.length + index
+          row: modelData
+          strings: tr
+          selected: root.selectedIndex === flatIndex
+          menuOpen: root.menuRowIndex === flatIndex
+          disabled: root.isBusy
+          labelsDisabled: !!(root.service && root.service.cryptomatorLabelsDamaged)
+          onRowHovered: root.selectedIndex = flatIndex
+          onUnlockRequested: root.unlockCryptomatorRow(modelData)
+          onLockRequested: root.lockCryptomatorRow(modelData)
+          onShowInAppRequested: root.showCryptomatorRow(modelData)
+          onFolderRequested: root.openCryptomatorFolderRow(modelData)
+          onEditLabelRequested: root.openLabelMode(modelData)
+          onMenuToggled: root.menuRowIndex = (root.menuRowIndex === flatIndex ? -1 : flatIndex)
+        }
+      }
+    }
+
     PanelSeparator {
-      visible: !root.needsSetup && root.mode === "list" && !root.isBusy
+      visible: (!root.needsSetup || root.hasCryptomator) && root.mode === "list" && !root.isBusy
       Layout.fillWidth: true
     }
 
     PlainText {
-      visible: !root.needsSetup && root.mode === "list" && !root.isBusy
+      visible: (!root.needsSetup || root.hasCryptomator) && root.mode === "list" && !root.isBusy
       Layout.fillWidth: true
       text: tr.t("footer.keys")
       font.pixelSize: Style.font.caption

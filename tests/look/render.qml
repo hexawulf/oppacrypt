@@ -7,6 +7,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "oppacrypt/components" as Components
 import "oppacrypt/lib/Model.js" as Model
+import "oppacrypt/lib/Cryptomator.js" as Cryptomator
 
 // Offscreen screenshot renderer using real Omarchy theme & qs.Ui components.
 // Renders every Oppacrypt panel state + bar symbol comparison sheet to PNG.
@@ -23,7 +24,10 @@ Scope {
     "empty",
     "list",
     "password",
-    "create"
+    "create",
+    "cm-combined",
+    "cm-nolock",
+    "cm-label"
   ] : [
     "setup-missing-cli",
     "setup-outdated-cli",
@@ -40,6 +44,12 @@ Scope {
     "create-failed",
     "add",
     "create",
+    "cm-combined",
+    "cm-only",
+    "cm-nolock",
+    "cm-setup",
+    "cm-label",
+    "cm-labels-damaged",
     "bar-symbols"
   ]
 
@@ -56,7 +66,17 @@ Scope {
     property var configuredVaults: []
     property var openVaults: []
     property var rows: []
-    property int openCount: openVaults.length
+    property var cryptomatorRows: []
+    property bool cryptomatorPresent: cryptomatorRows.length > 0
+    property bool cryptomatorLabelsDamaged: false
+    property string cryptomatorLabelsError: ""
+    property int openCount: {
+      let n = openVaults.length
+      for (let i = 0; i < cryptomatorRows.length; i++) {
+        if (cryptomatorRows[i] && cryptomatorRows[i].isOpen) n += 1
+      }
+      return n
+    }
     property bool busy: false
     property string activeOp: ""
     property string activeTarget: ""
@@ -76,6 +96,52 @@ Scope {
     function openFolderFor() { return true }
     function checkPathExists(p, cb) { cb(false) }
     function createVault() { return true }
+    function unlockCryptomator() { return { ok: true, action: "tray-unlock", messageKey: "" } }
+    function lockCryptomator() { return { ok: true, messageKey: "" } }
+    function showCryptomatorInApp() { return { ok: true, messageKey: "" } }
+    function openCryptomatorFolder() { return true }
+    function setCryptomatorLabel() { return { ok: true, errorKey: "" } }
+  }
+
+  function fixtureCmRows(variant) {
+    let longSuffix = root.longMode ? " (Verschlüsseltes Archiv)" : ""
+    if (variant === "nolock") {
+      let v = [
+        { id: "nl1", path: "/home/alex/CloudDrive/FinanceVault", displayName: "Finance Vault" + longSuffix, menuName: "Finance Vault" + longSuffix, mountPoint: "" },
+        { id: "nl2", path: "/home/alex/CloudDrive/NotesVault", displayName: "Notes" + longSuffix, menuName: "Notes" + longSuffix, mountPoint: "" }
+      ]
+      let mp = Cryptomator.expectedMountPoint(v[0], "/home/alex")
+      return Cryptomator.mergeRows(v, {}, [], false, [mp], "/home/alex")
+    }
+    if (variant === "all") {
+      let v = [
+        { id: "cm1", path: "/home/alex/CloudDrive/TaxDocs", displayName: "Tax Docs" + longSuffix, menuName: "Tax Docs" + longSuffix, mountPoint: "" },
+        { id: "cm2", path: "/home/alex/CloudDrive/ClientFiles", displayName: "Client Files" + longSuffix, menuName: "Client Files" + longSuffix, mountPoint: "" },
+        { id: "cm3", path: "/home/alex/CloudDrive/SyncVault", displayName: "Sync Vault" + longSuffix, menuName: "Sync Vault" + longSuffix, mountPoint: "" },
+        { id: "cm4", path: "/home/alex/CloudDrive/a/Shared", displayName: "Shared", menuName: "Shared", mountPoint: "" },
+        { id: "cm5", path: "/home/alex/CloudDrive/b/Shared", displayName: "Shared", menuName: "Shared", mountPoint: "" }
+      ]
+      let menu = [
+        { text: "* " + v[0].menuName, hasChildren: true, children: ["Lock", "Reveal"] },
+        { text: v[1].menuName, hasChildren: true, children: ["Unlock"] },
+        { text: v[2].menuName, hasChildren: false, children: [] },
+        { text: "Shared", hasChildren: true, children: ["Unlock"] },
+        { text: "* Shared", hasChildren: true, children: ["Lock", "Reveal"] }
+      ]
+      let mp = Cryptomator.expectedMountPoint(v[0], "/home/alex")
+      return Cryptomator.mergeRows(v, { cm1: "2026 Taxes" + longSuffix }, menu, true, [mp], "/home/alex")
+    }
+    let v = [
+      { id: "cm1", path: "/home/alex/CloudDrive/TaxDocs", displayName: "Tax Docs" + longSuffix, menuName: "Tax Docs" + longSuffix, mountPoint: "" },
+      { id: "cm2", path: "/home/alex/CloudDrive/ClientFiles", displayName: "Client Files" + longSuffix, menuName: "Client Files" + longSuffix, mountPoint: "" }
+    ]
+    let menu = [
+      { text: "* " + v[0].menuName, hasChildren: true, children: ["Lock", "Reveal"] },
+      { text: v[1].menuName, hasChildren: true, children: ["Unlock"] }
+    ]
+    let mp = Cryptomator.expectedMountPoint(v[0], "/home/alex")
+    let labels = variant === "damaged" ? {} : { cm1: "2026 Taxes" + longSuffix }
+    return Cryptomator.mergeRows(v, labels, menu, true, [mp], "/home/alex")
   }
 
   function fixtureRows() {
@@ -125,6 +191,9 @@ Scope {
     fakeService.statusError = ""
     fakeService.openVaults = []
     fakeService.rows = []
+    fakeService.cryptomatorRows = []
+    fakeService.cryptomatorLabelsDamaged = false
+    fakeService.cryptomatorLabelsError = ""
     panelContent.mode = "list"
     panelContent.selectedIndex = 0
     panelContent.menuRowIndex = -1
@@ -181,6 +250,45 @@ Scope {
       panelContent.mode = "add"
     } else if (name === "create") {
       panelContent.mode = "create"
+    } else if (name === "cm-combined") {
+      let baseCfg = [
+        { path: "/home/alex/vaults/personal-keys.vc", label: "Personal Keys", readOnly: false },
+        { path: "/home/alex/Documents/archive/work-credentials-2026.vc", label: "Work Credentials", readOnly: false }
+      ]
+      let baseSt = {
+        open: [{ name: "personal-keys", vault: "/home/alex/vaults/personal-keys.vc", mountpoint: "/home/alex/Oppacrypt/personal-keys", fs: "exfat", readOnly: false, uid: 1000 }],
+        vaults: [
+          { path: "/home/alex/vaults/personal-keys.vc", state: "open", name: "personal-keys" },
+          { path: "/home/alex/Documents/archive/work-credentials-2026.vc", state: "closed", name: "work-credentials-2026" }
+        ]
+      }
+      fakeService.rows = Model.mergeRows(baseCfg, baseSt, 1000)
+      fakeService.openVaults = baseSt.open
+      fakeService.cryptomatorRows = fixtureCmRows("combined")
+      panelContent.selectedIndex = 2
+      panelContent.menuRowIndex = 3
+    } else if (name === "cm-only") {
+      fakeService.rows = []
+      fakeService.cryptomatorRows = fixtureCmRows("all")
+      panelContent.selectedIndex = 0
+    } else if (name === "cm-nolock") {
+      fakeService.rows = []
+      fakeService.cryptomatorRows = fixtureCmRows("nolock")
+      panelContent.selectedIndex = 0
+    } else if (name === "cm-setup") {
+      fakeService.cliFound = false
+      fakeService.cliVersion = ""
+      fakeService.policyFound = false
+      fakeService.cryptomatorRows = fixtureCmRows("combined")
+      panelContent.selectedIndex = 0
+    } else if (name === "cm-label") {
+      let cm = fixtureCmRows("combined")
+      fakeService.cryptomatorRows = cm
+      panelContent.openLabelMode(cm[0])
+    } else if (name === "cm-labels-damaged") {
+      fakeService.cryptomatorRows = fixtureCmRows("damaged")
+      fakeService.cryptomatorLabelsDamaged = true
+      fakeService.cryptomatorLabelsError = "malformed JSON"
     }
 
     win.width = panelCard.width + 32

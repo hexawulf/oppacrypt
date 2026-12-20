@@ -29,6 +29,7 @@ jobs:
             qt6-declarative-dev-tools \
             qt6-declarative-dev \
             qml6-module-qtqml \
+            qml6-module-qtqml-models \
             qml6-module-qtquick \
             qml6-module-qtquick-controls \
             qml6-module-qtquick-layouts \
@@ -41,7 +42,7 @@ jobs:
           jq -e '.id == "hexawulf.oppacrypt"' manifest.json >/dev/null
           jq -e '(.kinds | index("service")) != null and (.kinds | index("bar-widget")) != null' manifest.json >/dev/null
           jq -e '.entryPoints.service == "Service.qml" and .entryPoints.barWidget == "Panel.qml"' manifest.json >/dev/null
-          test -f Service.qml && test -f Panel.qml
+          test -f Service.qml && test -f CryptomatorBackend.qml && test -f Panel.qml
           links="$(find . -name .git -prune -o -type l -print -quit)"
           test -z "$links"
           jq -e . i18n/en.json >/dev/null
@@ -51,7 +52,7 @@ jobs:
       - name: Run qmllint on shipped QML
         run: |
           set -euo pipefail
-          out="$(/usr/lib/qt6/bin/qmllint -I tests/qml/imports Service.qml Panel.qml components/*.qml 2>&1 || true)"
+          out="$(/usr/lib/qt6/bin/qmllint -I tests/qml/imports Service.qml CryptomatorBackend.qml Panel.qml components/*.qml 2>&1 || true)"
           echo "$out"
           # Reject any warning outside upstream dynamic QtObject host properties (bar.shell / loadedContent.keyTarget)
           # and Panel.qml's external-Loader Component delegates (which cannot use ComponentBehavior: Bound).

@@ -6,6 +6,32 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-20
+
+Your Cryptomator vaults now appear in the panel next to your VeraCrypt-compatible
+ones.
+
+### Added
+- **Cryptomator section:** lists the vaults set up in the Cryptomator desktop app,
+  with Unlock, Lock and a button for the open folder. It also works without
+  `oppacrypt-cli`. Oppacrypt never sees a Cryptomator password: Cryptomator asks
+  for it in its own window.
+- **Own labels:** give a Cryptomator vault another name in Oppacrypt under
+  `⋯` → **Change label…**. Cryptomator's own files are never changed.
+- The padlock, the open count, **Close all** and the keyboard cover both kinds.
+- `closeOnLock` also locks Cryptomator vaults when the screen locks. One
+  notification names every vault that stayed open, for example because a file is
+  in use.
+- All new texts in English, German and Traditional Chinese.
+
+### Notes
+- Locking needs Cryptomator's tray icon (Cryptomator's settings). The Flatpak
+  version is not supported.
+- Two Cryptomator vaults with the same name cannot be told apart in its menu, so
+  Oppacrypt does not unlock or lock them.
+- `vaults.json` is unchanged: you can go back to 0.9.0 at any time. Without
+  Cryptomator, the panel looks and works as in 0.9.0.
+
 ## [0.9.0] - 2026-12-20
 
 First public release of the Oppacrypt Omarchy shell plugin (`hexawulf.oppacrypt`).

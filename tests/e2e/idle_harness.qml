@@ -8,6 +8,7 @@ Scope {
   id: root
 
   readonly property int durationMs: parseInt(Quickshell.env("IDLE_MS") || "60000", 10)
+  readonly property bool positiveControl: Quickshell.env("IDLE_POSITIVE_CONTROL") === "1"
   property int timersFound: 0
   property int activeTimersObserved: 0
   property bool measuring: false
@@ -20,18 +21,37 @@ Scope {
     _policyPathOverride: Quickshell.env("IDLE_POLICY")
     _configPathOverride: Quickshell.env("IDLE_CONFIG")
     _runDirOverride: Quickshell.env("IDLE_RUN_DIR")
+    _cmBinaryOverride: Quickshell.env("IDLE_CM_BIN")
     onOpenCountChanged: console.log("OPEN_COUNT " + openCount)
   }
 
-  function sampleTimers() {
-    let found = 0
-    for (let i = 0; i < svc.resources.length; i++) {
-      let r = svc.resources[i]
-      if (!r || r.toString().indexOf("QQmlTimer") === -1) continue
-      found++
-      if (r.running === true) activeTimersObserved++
+  function _walkTimers(obj, out) {
+    if (!obj) return
+    if (obj.resources && obj.resources.length !== undefined) {
+      for (let i = 0; i < obj.resources.length; i++) {
+        let r = obj.resources[i]
+        if (!r) continue
+        if (r.toString().indexOf("QQmlTimer") !== -1) {
+          out.found += 1
+          out.list.push(r)
+          if (r.running === true) out.active += 1
+        }
+        _walkTimers(r, out)
+      }
     }
-    timersFound = found
+    if (obj.children && obj.children.length !== undefined) {
+      for (let j = 0; j < obj.children.length; j++) {
+        _walkTimers(obj.children[j], out)
+      }
+    }
+  }
+
+  function sampleTimers() {
+    let out = { found: 0, active: 0, list: [] }
+    _walkTimers(svc, out)
+    timersFound = out.found
+    activeTimersObserved += out.active
+    return out.list
   }
 
   // These timers belong to the harness, not to Service.qml.
@@ -41,6 +61,10 @@ Scope {
     running: !root.measuring && !root.done
     onTriggered: {
       if (!svc.probed || svc.refreshing || svc.needsSetup) return
+      if (root.positiveControl) {
+        let list = root.sampleTimers()
+        if (list.length > 0) list[list.length - 1].running = true
+      }
       root.measuring = true
       console.log("IDLE_BEGIN")
     }

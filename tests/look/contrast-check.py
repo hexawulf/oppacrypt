@@ -43,11 +43,13 @@ for name, pal in THEMES.items():
     err_bg = blend(urgent, bg, 0.16)
     sec_fg = blend(fg, bg, 0.85)
     dim_fg = blend(fg, row_bg, 0.86)
+    section_hdr = tuple(c / 1.4 for c in fg)
 
     checks = [
         ("primary text on popup bg", fg, bg, 4.5),
         ("primary text on row bg", fg, row_bg, 4.5),
         ("secondary/footer text (0.85 alpha)", sec_fg, bg, 4.5),
+        ("section header text (darker 1.4x)", section_hdr, bg, 4.5),
         ("dimmed missing-row text (0.86 alpha)", dim_fg, row_bg, 4.5),
         ("text on error banner", fg, err_bg, 4.5),
         # Every field also has a visible label or title.
