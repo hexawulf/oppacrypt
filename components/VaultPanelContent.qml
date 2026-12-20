@@ -27,9 +27,6 @@ Item {
 
   // Optional custom copy callback for tests; falls back to wl-copy.
   property var copyCallback: null
-  // Optional form component URLs populated once AddForm / CreateForm exist.
-  property url addFormUrl: ""
-  property url createFormUrl: ""
 
   signal closePanelRequested()
 
@@ -72,6 +69,7 @@ Item {
     unlockLabel = ""
     unlockReadOnly = false
     passwordPrompt.clearField()
+    createForm.clearPasswords()
     keyCatcher.forceActiveFocus()
   }
 
@@ -92,6 +90,7 @@ Item {
     if (service && typeof service.clearLastResult === "function") service.clearLastResult()
     menuRowIndex = -1
     mode = "add"
+    Qt.callLater(function() { addForm.resetAndFocus() })
   }
 
   function openCreateMode() {
@@ -99,6 +98,7 @@ Item {
     if (service && typeof service.clearLastResult === "function") service.clearLastResult()
     menuRowIndex = -1
     mode = "create"
+    Qt.callLater(function() { createForm.resetAndFocus() })
   }
 
   function handleEscape() {
@@ -415,38 +415,26 @@ Item {
       onCancelled: root.resetToList()
     }
 
-    // 3. Add / Create form loaders (wired in STEP 7).
-    Loader {
-      id: addFormLoader
-      objectName: "addFormLoader"
+    // 3. Add and Create forms.
+    AddForm {
+      id: addForm
+      objectName: "addForm"
       visible: !root.needsSetup && !root.isBusy && root.mode === "add"
-      active: visible && String(root.addFormUrl) !== ""
       Layout.fillWidth: true
-      source: root.addFormUrl
-      onLoaded: {
-        if (item) {
-          item.service = root.service
-          item.strings = tr
-          item.submitted.connect(function() { root.resetToList() })
-          item.cancelled.connect(function() { root.resetToList() })
-        }
-      }
+      service: root.service
+      strings: tr
+      onSubmitted: root.resetToList()
+      onCancelled: root.resetToList()
     }
 
-    Loader {
-      id: createFormLoader
-      objectName: "createFormLoader"
+    CreateForm {
+      id: createForm
+      objectName: "createForm"
       visible: !root.needsSetup && !root.isBusy && root.mode === "create"
-      active: visible && String(root.createFormUrl) !== ""
       Layout.fillWidth: true
-      source: root.createFormUrl
-      onLoaded: {
-        if (item) {
-          item.service = root.service
-          item.strings = tr
-          item.cancelled.connect(function() { root.resetToList() })
-        }
-      }
+      service: root.service
+      strings: tr
+      onCancelled: root.resetToList()
     }
 
     // 4. Empty state when no vaults are configured and none are open.
