@@ -220,6 +220,8 @@ test('buildStatusCmdArgv wraps status in timeout(1) + bash + head cap, argv arra
   // The read itself is bounded: head caps stdout at MAX_STATUS_BYTES + 1 and
   // stderr at the small error-detail cap. pipefail keeps the CLI's exit code.
   assert.ok(script.includes('set -o pipefail'), 'pipefail missing');
+  // The wrapper waits for the CLI on TERM so timeout(1) can still escalate to KILL.
+  assert.ok(script.startsWith('trap : TERM; '), 'TERM trap missing');
   assert.ok(script.includes('/usr/bin/head -c ' + (Model.MAX_STATUS_BYTES + 1)), 'stdout cap missing');
   assert.ok(script.includes('/usr/bin/head -c ' + Model.STATUS_STDERR_CAP_BYTES), 'stderr cap missing');
   // No untrusted data is interpolated into the script string; paths travel as
