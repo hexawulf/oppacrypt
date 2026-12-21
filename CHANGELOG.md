@@ -14,7 +14,8 @@ and [Semantic Versioning](https://semver.org/).
   hint and two buttons: **Open vault…** picks an existing `.cryptomator`
   vault in the system file picker and opens it in Cryptomator, and
   **New vault…** opens Cryptomator so a new vault can be created there.
-  Both close the panel so Cryptomator's window gets the keyboard.
+  Both close the panel so Cryptomator's window gets the keyboard. In the
+  list, `o` opens a vault and `N` (Shift+n) starts a new one.
 - Without Cryptomator installed, the empty panel shows one caption line
   explaining that Cryptomator vaults also show up here once the app is
   installed.
@@ -23,12 +24,24 @@ and [Semantic Versioning](https://semver.org/).
   file chooser portal; without a portal the Browse… and Open vault… buttons
   are hidden.
 
-### Fixed
-- A status check that hangs is stopped after 10 seconds and shows an error
-  instead of blocking the panel; closing vaults on screen lock still works.
-- Oversized or damaged configuration files are rejected with a clear error
-  instead of being read into memory, and label changes are saved through a
-  temporary file so a crash cannot leave a half-written file.
+## [1.2.1] - 2026-12-21
+
+A hardening release. No new features; nothing to set up again.
+
+### Security
+- The status check that runs when the panel opens and before vaults close on
+  screen lock is now bounded. It is stopped after 10 seconds (and killed with
+  everything it started if it ignores the stop), its output is capped at
+  256 KiB and its error output at 4 KiB, and the panel shows a timeout error.
+  Closing vaults on screen lock goes on with the last known state instead of
+  waiting.
+- `vaults.json`, `cryptomator.json` and Cryptomator's `settings.json` are
+  size-checked before they are read, also when they change while the shell
+  runs. An oversized file is reported as damaged, never read in full and
+  never overwritten.
+- Saves use a temporary file with an unpredictable name in the same folder,
+  removed on failure, and the Cryptomator labels are passed to the save on
+  stdin instead of the command line.
 
 ## [1.2.0] - 2026-12-20
 
