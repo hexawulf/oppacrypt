@@ -25,8 +25,23 @@ ColumnLayout {
   readonly property bool showWeakWarning: pwField1.text.length > 0 && pwField1.text.length < Model.PASSWORD_ADVISORY_MIN_CHARS
 
   signal cancelled()
+  signal browseRequested(string startPath)
 
   spacing: Style.space(7)
+
+  // Result of a picker run: fill the path field and focus it, or show the
+  // error. Cancel (empty path, empty error) changes nothing. The
+  // "file must not exist" rule is enforced on submit, not here.
+  function applyPickedPath(path, errorKey) {
+    if (errorKey !== "") {
+      errorMessage = root.strings.t(errorKey)
+      return
+    }
+    if (path === "") return
+    errorMessage = ""
+    pathField.text = path
+    pathField.forceActiveFocus()
+  }
 
   function clearPasswords() {
     pwField1.text = ""
@@ -114,14 +129,32 @@ ColumnLayout {
     opacity: 0.85
   }
 
-  Field {
-    id: pathField
-    objectName: "createPathInput"
+  RowLayout {
     Layout.fillWidth: true
-    placeholderText: root.strings.t("create.pathPlaceholder")
-    Keys.onEscapePressed: {
-      root.clearPasswords()
-      root.cancelled()
+    spacing: Style.space(6)
+
+    Field {
+      id: pathField
+      objectName: "createPathInput"
+      Layout.fillWidth: true
+      placeholderText: root.strings.t("create.pathPlaceholder")
+      Keys.onEscapePressed: {
+        root.clearPasswords()
+        root.cancelled()
+      }
+    }
+
+    Button {
+      objectName: "createBrowseButton"
+      // A8: hidden when no FileChooser portal exists (the dialog would hang).
+      visible: !!(root.service && root.service.pickerAvailable)
+      text: Model.neutralizeMarkup(root.strings.t("panel.browse"))
+      bordered: true
+      focusable: true
+      fontSize: Style.font.caption
+      horizontalPadding: Style.space(8)
+      verticalPadding: Style.space(4)
+      onClicked: root.browseRequested(pathField.text)
     }
   }
 
