@@ -2,7 +2,7 @@
 # Author: 0xWulf (dev@0xwulf.dev)
 # Description: Service.qml in real Quickshell with the panel closed: nothing runs for 60 s
 #              after the start, and vaults opened or closed elsewhere are noticed. No root needed.
-# Date modified: 2026-12-20
+# Date modified: 2026-12-22
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,6 +23,7 @@ ln -s "$PLUGIN_ROOT/Service.qml" "$WORK/cfg/Service.qml"
 ln -s "$PLUGIN_ROOT/CryptomatorBackend.qml" "$WORK/cfg/CryptomatorBackend.qml"
 ln -s "$PLUGIN_ROOT/Job.qml" "$WORK/cfg/Job.qml"
 ln -s "$PLUGIN_ROOT/FileSizeProbe.qml" "$WORK/cfg/FileSizeProbe.qml"
+ln -s "$PLUGIN_ROOT/BoundedFileReader.qml" "$WORK/cfg/BoundedFileReader.qml"
 ln -s "$PLUGIN_ROOT/FilePicker.qml" "$WORK/cfg/FilePicker.qml"
 ln -s "$PLUGIN_ROOT/lib" "$WORK/cfg/lib"
 cp "$SCRIPT_DIR/idle_harness.qml" "$WORK/cfg/shell.qml"

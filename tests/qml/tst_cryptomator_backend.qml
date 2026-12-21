@@ -603,36 +603,32 @@ Item {
 
     // W3.2: Cryptomator's settings.json is size-probed before the FileView
     // reads it, on first load and on every watched change.
+    // GHSA-qj8r-xrhw-x4p7: no FileView reads Cryptomator's settings; the
+    // bounded reader reads at most MAX_SETTINGS_BYTES + 1 bytes, also after a
+    // watched change.
     function test_settingsReadIsBounded() {
       var huge = JSON.stringify({ directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }] }) + " ".repeat(300000)
-      var big = true
-      function statHandler(argv) {
-        var p = argv[argv.length - 1]
-        if (p === settingsPath) return { exitCode: 0, stdout: big ? "300000" : "120" }
-        return { exitCode: 0, stdout: "" }
-      }
-      var svc = makeEnv({ settings: huge, onStat: statHandler })
+      var svc = makeEnv({ settings: huge })
       compare(svc.cryptomatorPresent, false)
       compare(svc.cryptomatorRows.length, 0)
       verify(svc.cryptomator.settingsReason.indexOf("256 KiB") !== -1, "oversized settings not reported: " + svc.cryptomator.settingsReason)
-      verify(Quickshell.fileLoads.indexOf(settingsPath) === -1, "the oversized settings file was read in full")
+      verify(Quickshell.boundedReads.indexOf(settingsPath) !== -1, "the settings file was not read through the bounded reader")
+      verify(Quickshell.fileLoads.indexOf(settingsPath) === -1, "the oversized settings file was read by a FileView")
 
-      // Positive control: small settings are probed and read.
-      big = false
-      var svc2 = makeEnv({
-        settings: { directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }] },
-        onStat: statHandler
-      })
+      // Positive control: small settings are read, through the reader.
+      var svc2 = makeEnv({ settings: { directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }] } })
       compare(svc2.cryptomatorPresent, true)
-      verify(Quickshell.fileLoads.indexOf(settingsPath) !== -1, "the small settings file was not read")
+      verify(Quickshell.boundedReads.indexOf(settingsPath) !== -1, "the small settings file was not read through the bounded reader")
 
-      // A watched change that grows over the limit is not re-read either.
-      var loadsBefore = Quickshell.fileLoads.length
-      big = true
+      // A watched change that grows over the limit is read bounded again.
+      function settingsReads() { return Quickshell.boundedReads.filter(function(p) { return p === settingsPath }).length }
+      var readsBefore = settingsReads()
       Quickshell.fileContents[settingsPath] = huge
       Quickshell.notifyFileChanged(settingsPath)
       verify(svc2.cryptomator.settingsReason.indexOf("256 KiB") !== -1, "oversized watched settings not reported")
-      compare(Quickshell.fileLoads.length, loadsBefore, "the oversized watched file was re-read")
+      // Both services of this test watch the file, so each reads it again.
+      verify(settingsReads() >= readsBefore + 1, "the watched change was not read through the bounded reader")
+      verify(Quickshell.fileLoads.indexOf(settingsPath) === -1, "the watched file was read by a FileView")
     }
 
     // W1/A2: Open vault… launches exactly [/usr/bin/cryptomator, <path>],

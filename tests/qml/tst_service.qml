@@ -309,41 +309,47 @@ TestCase {
 
   // W3.2: vaults.json is size-probed before the FileView reads it; a file over
   // the limit is never read in full.
+  // The bounded reader's cap (maxBytes + 1) for the last read of path, or -1.
+  function boundedReadCap(path) {
+    var procs = Quickshell.startedProcesses
+    for (var i = procs.length - 1; i >= 0; i--) {
+      var c = procs[i].command
+      var at = c.indexOf("oppacrypt-read")
+      if (at !== -1 && c[at + 1] === path) return parseInt(c[at + 2], 10)
+    }
+    return -1
+  }
+
+  // GHSA-qj8r-xrhw-x4p7: the read itself is bounded, not a size check before
+  // it. No FileView reads vaults.json; the bounded reader reads at most
+  // MAX_VAULTS_BYTES + 1 bytes, so the parser reports the file too big.
   function test_vaultsJsonReadIsBounded() {
     var configPath = "/home/alex/.config/oppacrypt/vaults.json"
     var huge = '{"version":1,"vaults":[]}' + " ".repeat(70000)
     var files = {}
     files[configPath] = huge
-    var statArgv = null
     var svc = createService({
       files: files,
-      handler: function(argv, stdin, proc) {
-        if (argv[0] === "/usr/bin/stat") { statArgv = argv.slice(0); return { exitCode: 0, stdout: "70000\n" } }
-        return { exitCode: 0, stdout: "" }
-      }
+      handler: function(argv, stdin, proc) { return { exitCode: 0, stdout: "" } }
     })
     svc.loadVaultsConfig()
     compare(svc.vaultsFileDamaged, true)
     compare(svc.vaultsFileError, "file exceeds 64 KiB limit")
-    verify(statArgv !== null, "no size probe ran before the load")
-    // -L: a symlinked vaults.json is measured by its target (INJECTION-001).
-    compare(statArgv, ["/usr/bin/stat", "-L", "-c", "%s", configPath])
-    verify(Quickshell.fileLoads.indexOf(configPath) === -1, "the oversized file was read in full")
+    compare(boundedReadCap(configPath), Model.MAX_VAULTS_BYTES + 1, "vaults.json was not read through the bounded reader")
+    verify(Quickshell.fileLoads.indexOf(configPath) === -1, "the oversized file was read by a FileView")
     compare(svc.saveVaultsConfig([]), false)
 
-    // Positive control: a small file is probed and then read normally.
+    // Positive control: a small file is read normally, through the reader.
     var smallFiles = {}
     smallFiles[configPath] = '{"version":1,"vaults":[{"path":"/home/alex/a.vc","label":"A","readOnly":false}]}'
     var svc2 = createService({
       files: smallFiles,
-      handler: function(argv, stdin, proc) {
-        if (argv[0] === "/usr/bin/stat") return { exitCode: 0, stdout: "90\n" }
-        return { exitCode: 0, stdout: "" }
-      }
+      handler: function(argv, stdin, proc) { return { exitCode: 0, stdout: "" } }
     })
     svc2.loadVaultsConfig()
     compare(svc2.vaultsFileDamaged, false)
     compare(svc2.configuredVaults.length, 1)
-    verify(Quickshell.fileLoads.indexOf(configPath) !== -1, "the small file was not read")
+    compare(boundedReadCap(configPath), Model.MAX_VAULTS_BYTES + 1, "the small file was not read through the bounded reader")
+    verify(Quickshell.fileLoads.indexOf(configPath) === -1, "the small file was read by a FileView")
   }
 }

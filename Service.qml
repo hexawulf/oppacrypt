@@ -223,18 +223,21 @@ Item {
       recomputeRows()
       return
     }
-    // Probe the size first: a file over the limit is never read in full.
-    vaultsProbe.probe(configPath, function(size) {
-      if (size > Model.MAX_VAULTS_BYTES) {
-        root._vaultsLoaded = true
-        root.configuredVaults = []
-        root.vaultsFileDamaged = true
-        root.vaultsFileError = Model.ERR_VAULTS_TOO_BIG
-        root.recomputeRows()
+    // The read itself is bounded (BoundedFileReader): at most one byte over
+    // the limit is read, so parseVaultsJson reports a file that is too big.
+    vaultsReader.read(configPath, Model.MAX_VAULTS_BYTES, function(result) {
+      if (result.status === "ok") {
+        root.applyVaultsText(result.text)
         return
       }
-      vaultsFileView.path = ""
-      vaultsFileView.path = configPath
+      // A missing vaults.json is normal on first run. Any other failure means
+      // there is a list we cannot see, and saving would destroy it.
+      var missing = result.status === "missing"
+      root._vaultsLoaded = missing
+      root.configuredVaults = []
+      root.vaultsFileDamaged = !missing
+      root.vaultsFileError = missing ? "" : "unreadable"
+      root.recomputeRows()
     })
   }
 
@@ -1015,22 +1018,6 @@ Item {
     }
   }
 
-  FileView {
-    id: vaultsFileView
-    path: ""
-    onLoaded: root.applyVaultsText(text())
-    onLoadFailed: function(error) {
-      // A missing vaults.json is normal on first run. Any other failure means
-      // there is a list we cannot see, and saving would destroy it.
-      var missing = error === FileViewError.FileNotFound
-      root._vaultsLoaded = missing
-      root.configuredVaults = []
-      root.vaultsFileDamaged = !missing
-      root.vaultsFileError = missing ? "" : "unreadable"
-      root.recomputeRows()
-    }
-  }
-
   Job {
     id: uidProc
     stdout: StdioCollector { id: uidOut; waitForEnd: true }
@@ -1178,8 +1165,9 @@ Item {
     onTriggered: root._onStatusTimeout()
   }
 
-  FileSizeProbe {
-    id: vaultsProbe
+  BoundedFileReader {
+    id: vaultsReader
+    objectName: "vaultsReader"
   }
 
   // The one system file picker (W2) and the probe that resolves the start
