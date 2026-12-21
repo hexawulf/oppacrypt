@@ -44,13 +44,14 @@ When `/usr/bin/cryptomator` is executable, a **Cryptomator** section appears bel
   - Cryptomator's tray menu is **not** a public stability-guaranteed API; Oppacrypt matches entries by vault name and submenu structure rather than translated text, and re-verifies entries at click time.
   - Two Cryptomator vaults with the **same name** cannot be told apart in that menu, so Oppacrypt does not unlock or lock them; rename one in Cryptomator.
   - Creating a vault still happens in Cryptomator's own window — **New vault…** only opens the app. Removing Cryptomator vaults is done in Cryptomator itself, not from Oppacrypt.
-  - Only the native/AUR installation at `/usr/bin/cryptomator` is supported; **Flatpak is not supported**.
+  - Only an installation at `/usr/bin/cryptomator` is detected, for example the AUR package `cryptomator-bin`. **Flatpak and the AppImage from cryptomator.org are not detected**; AppImage support is planned for a later release.
+  - **Using the AppImage?** Install the package instead: `yay -S cryptomator-bin`. Your vaults and settings stay, because both read `~/.config/Cryptomator`. Then quit the AppImage, and delete the launcher entry it may have added (`~/.local/share/applications/org.cryptomator.Cryptomator.desktop`); otherwise the app launcher keeps starting the AppImage instead of the package.
 
 ## Requirements
 
 - [Omarchy](https://omarchy.org) desktop shell (Quickshell / Qt 6), tested on 4.6.1, with horizontal and vertical bars
 - For VeraCrypt-compatible vaults: `oppacrypt-cli` **v0.6.2 or newer** at `/usr/local/bin/oppacrypt-cli` and its polkit policy at `/usr/local/share/polkit-1/actions/dev.0xwulf.oppacrypt.policy`
-- For Cryptomator vaults (optional): Cryptomator desktop app at `/usr/bin/cryptomator` (for example from the AUR) with the tray icon enabled for locking
+- For Cryptomator vaults (optional): Cryptomator desktop app at `/usr/bin/cryptomator` (AUR `cryptomator-bin`; the AppImage is not detected yet, see [Cryptomator integration](#cryptomator-integration)) with the tray icon enabled for locking
 - For the **Browse…** and **Open vault…** buttons: a working file chooser portal (`xdg-desktop-portal` with a backend such as `xdg-desktop-portal-gtk`). Without a portal those buttons are hidden and paths are typed by hand; the rest of the plugin is unaffected
 
 ## Install
