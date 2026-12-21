@@ -285,12 +285,19 @@ Item {
     }
     onActivateRequested: root.activateSelected()
     onCloseRequested: root.handleEscape()
-    onTextKey: function(text, modifiers) {
-      if (root.mode !== "list" || root.isBusy) return
-      if (!root.needsSetup && text === "a") root.openAddMode()
-      else if (!root.needsSetup && text === "n") root.openCreateMode()
-      else if (text === "r" && (!root.needsSetup || root.hasCryptomator) && root.service) root.service.probeAndRefresh()
-    }
+    onTextKey: function(text, modifiers) { root.handleListKey(text) }
+  }
+
+  // List-mode keyboard nav: the selection cursor covers rows; the buttons are
+  // reached by letter shortcuts (PanelKeyCatcher swallows Tab in list mode,
+  // so Tab never reaches them). "o" = Open vault…, "N" = New vault….
+  function handleListKey(text) {
+    if (root.mode !== "list" || root.isBusy) return
+    if (!root.needsSetup && text === "a") root.openAddMode()
+    else if (!root.needsSetup && text === "n") root.openCreateMode()
+    else if (text === "r" && (!root.needsSetup || root.hasCryptomator) && root.service) root.service.probeAndRefresh()
+    else if (!root.needsSetup && root.cmInstalled && text === "o" && root.service && root.service.pickerAvailable) root.pickFile("cryptomator", "")
+    else if (!root.needsSetup && root.cmInstalled && text === "N") root.newCryptomatorVault()
   }
 
   ColumnLayout {
