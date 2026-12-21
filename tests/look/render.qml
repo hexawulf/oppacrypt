@@ -229,7 +229,7 @@ Scope {
       fakeService.openVaults = [{ name: "personal-keys", uid: 1000 }, { name: "adhoc-notes", uid: 1000 }]
       panelContent.selectedIndex = 1
       panelContent.menuRowIndex = 1
-      // One state with the switch on, the others show it off.
+      // The list states show the switch on, the others show it off.
       fakeService.closeOnLockShown = true
     } else if (name === "password" || name === "password-wrong") {
       fakeService.rows = fixtureRows()
@@ -281,6 +281,7 @@ Scope {
       fakeService.cryptomatorSettingsReason = "unreadable settings"
     } else if (name === "cm-combined") {
       fakeService.cryptomatorInstalled = true
+      fakeService.closeOnLockShown = true
       let baseCfg = [
         { path: "/home/alex/vaults/personal-keys.vc", label: "Personal Keys", readOnly: false },
         { path: "/home/alex/Documents/archive/work-credentials-2026.vc", label: "Work Credentials", readOnly: false }
