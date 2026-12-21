@@ -106,7 +106,14 @@ Left-clicking the bar icon toggles the panel. Right-clicking does nothing.
 
 ## Settings
 
-Configured in `~/.config/omarchy/shell.json` under `hexawulf.oppacrypt`:
+All settings are off by default. Set them in `~/.config/omarchy/shell.json`, as keys on the plugin's own entry in the bar layout (the entry `"id": "hexawulf.oppacrypt"`, under `bar.layout`). For example, to close vaults when the screen locks:
+
+```json
+{ "id": "hexawulf.oppacrypt", "closeOnLock": true }
+```
+
+The shell reloads `shell.json` when it changes. If a setting does not take effect, run `omarchy restart shell`.
+
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
