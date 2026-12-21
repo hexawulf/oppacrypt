@@ -34,17 +34,18 @@ The swarm reported 29 findings. The independent verifier merged three groups of 
 
 **Manual actions required**
 - **No secret was found** in the code or in any of the 48 commits on any branch, so nothing needs rotating.
-- **GitHub settings (CICD-003, CICD-005).**
-  - Add a *creation* rule for `v*` tags to the tag ruleset, so only the maintainer can create release tags.
-  - Turn on immutable releases for this repo and for `oppacrypt-cli`.
-  - Consider limiting allowed actions to SHA-pinned ones.
-- **Decision on DEPS-002.** Decide how the setup command should verify the `oppacrypt-cli` binary: a hash taken from this repo, or attestation by default. See the finding.
-- **Before the 1.3.0 branch is first pushed (SECRETS-003).** One unpushed commit message on that branch contains a local absolute path. Rewording it needs a history rewrite of that unpushed branch, so it is left to the maintainer.
-- **After merge.** Run the privileged end-to-end test (`tests/e2e/run.sh`, needs `sudo`) once, since `pkexec` is now started by absolute path. The non-privileged real-shell test passed.
+- **Done on 2026-12-21, after the audit:**
+  - A separate tag ruleset now restricts *creation* of `v*` tags to repository admins (CICD-003). The existing rules against deleting, moving or updating tags are unchanged and still have no bypass.
+  - Immutable releases are on for this repo and for `oppacrypt-cli` (CICD-005, DEPS-002). This covers releases published from now on; the releases published before stay changeable.
+  - The unpushed commit message with a local path was reworded before the 1.3.0 branch was first pushed (SECRETS-003). The rebuilt commits have the same trees, authors and dates.
+  - The privileged end-to-end test (`tests/e2e/run.sh`) passed on this branch, and a real `/usr/bin/pkexec` close runs without a prompt.
+- **Still open:**
+  - DEPS-002: pin the `oppacrypt-cli` binary's SHA-256 in the setup command. This needs an installer option in the next CLI release. Attestation by default is not suggested, because it needs a logged-in `gh`.
+  - CICD-005: consider allowing only SHA-pinned actions, and a CODEOWNERS file.
 
 ## 2. Scope & method
 
-- **Commit audited:** `1466e8f` on the unreleased 1.3.0 integration branch. That branch contains all of `main` (`31ddcae`, released 1.2.1) plus the 1.3.0 work. The verifier checked every finding against `main` too. 25 of 27 affect `main`; CICD-004 and SECRETS-003 exist only on the 1.3.0 branch.
+- **Commit audited:** `1466e8f` on the unreleased 1.3.0 integration branch. After the message-only reword of SECRETS-003, the same tree is commit `02eeb56`. That branch contains all of `main` (`31ddcae`, released 1.2.1) plus the 1.3.0 work. The verifier checked every finding against `main` too. 25 of 27 affect `main`; CICD-004 and SECRETS-003 exist only on the 1.3.0 branch.
 - **Fixes:** made on `security/audit-2026-12-21`, branched from `main`, so they can ship as a 1.2.x release. The 1.3.0 branch picks them up when `main` is merged into it.
 - **In scope:** all plugin QML/JS, the bash test and asset scripts, CI and release workflows, Dependabot, and `SECURITY.md`/`README.md` claims.
 - **Out of scope:** the `oppacrypt-cli` repository and its polkit policy (only how the plugin calls them), Omarchy and Quickshell themselves, and the PNG assets.
@@ -203,7 +204,7 @@ lib/Model.js:11 INSTALL_COMMAND = '(cd "$(mktemp -d)" && curl -fsSLo install.sh 
 
 **Fix.** Recommended: Either add the per-arch binary SHA-256 to the install command (e.g. pass --sha256 <hash> or OPPACRYPT_SHA256) so the hash comes from this repo, or make attestation verification the default in the command (OPPACRYPT_VERIFY_ATTESTATION=1, which needs gh), and enable immutable releases on hexawulf/oppacrypt-cli (Settings -> Releases) so assets cannot be swapped after publish.
 
-**Status:** Deferred — needs decision (changes the setup command users copy); Manual action: immutable releases on oppacrypt-cli
+**Status:** Deferred — planned for the next CLI release: pin the binary SHA-256 in the setup command. Immutable releases on oppacrypt-cli enabled 2026-12-21 (new releases only)
 
 ### [LOW] AUTHZ-001 — IPC closeVault/closeAll lets a same-user process hold the service busy and starve close-on-lock with no notification
 - **Location:** `Panel.qml:126-142`, `Service.qml:319-331`, `Service.qml:417-437`, `Service.qml:1229-1267`, `Service.qml:856-874`
@@ -467,7 +468,7 @@ on: push: tags: ["v*"]; gate runs version/CHANGELOG match, shellcheck, ./tests/r
 
 **Fix.** ci.yml is also a reusable workflow; the release runs it first, then checks that the tagged commit is on `main` (all six existing tags are), the version and the changelog. A targeted `zizmor: ignore[self-repository]` is on the one `uses: ./…` line, with the reason: actionlint 1.7.12 does not parse GitHub's new `$/` form yet.
 
-**Status:** Fixed in `456ed43`; Manual action: add a creation rule for `v*` tags to the tag ruleset
+**Status:** Fixed in `456ed43`; tag-creation ruleset added 2026-12-21 (admins may bypass)
 
 ### [INFO] SECRETS-003 — Unpushed commit message on integration/v1.3.0 contains an absolute operator home path
 - **Location:** `(git commit message) 65db4f8 'docs: prepare 1.3.0 (manifest, changelog, README, SECURITY, screenshots)':commit body`
@@ -485,7 +486,7 @@ git log --all --grep: 65db4f8 body: "... Old file backed up to /home/<user>/back
 
 **Fix.** Recommended: Before the first push of integration/v1.3.0, the operator decides whether to reword this local, never-published commit (or squash-merge the release PR so the body is rewritten). Do not rewrite anything already on GitHub.
 
-**Status:** Manual action — needs decision (not on `main`; reword before the branch is first pushed)
+**Status:** Resolved 2026-12-21: the message was reworded before the branch was first pushed (same trees, authors and dates)
 
 ### [INFO] SECRETS-004 — .gitignore has no patterns for env, key or alternative vault container files
 - **Location:** `.gitignore:1-8`
@@ -687,7 +688,7 @@ gh api repos/hexawulf/oppacrypt/releases/tags/v1.2.1 -> immutable: false; action
 
 **Fix.** Recommended: Enable immutable releases; set Actions 'Require actions to be pinned to a full-length commit SHA' (sha_pinning_required) and restrict allowed actions to GitHub-owned + selected; optionally document verifying a signed tag (`git -C ~/.config/omarchy/plugins/hexawulf.oppacrypt verify-tag v1.x.y`) for cautious users. CODEOWNERS is optional for a one-person repo.
 
-**Status:** Manual action (repository settings)
+**Status:** Partly done 2026-12-21: immutable releases enabled on both repositories (new releases only). SHA-pinned actions allow-list and CODEOWNERS remain recommendations
 
 ### [INFO] VERIFY-001 — E2E test launcher's octest-* guard accepts any argv element, then runs the whole argv as root via sudo -n
 - **Location:** `tests/e2e/test-launcher.sh:19-39`
@@ -761,13 +762,13 @@ Keep these. They are why no finding reached high:
 
 ## 8. Recommendations beyond this PR
 
-- **DEPS-002.** Ship the binary hash with the plugin, or make attestation verification the default in the setup command. Enable immutable releases on `oppacrypt-cli`.
+- **DEPS-002.** Ship the binary's SHA-256 with the plugin: an installer option in the next CLI release, passed by the setup command. Attestation by default would need a logged-in `gh`. Immutable releases on `oppacrypt-cli` are on since 2026-12-21.
 - **AUTHZ-002.** Let `/proc/self/mountinfo` win over a tray item that says "locked" for a vault that is mounted, or at least arm the post-lock check whenever a mount exists.
 - **LOGGING-004.** Pass the status paths on stdin, not argv, if the CLI can accept them that way. Otherwise other local users can see them in the process list.
 - **LOGGING-005 / VERIFY-001.** Make the end-to-end canary scan look for the wrong-password canary and the notification and error text too. Make `test-launcher.sh` check argv[0], the subcommand, and that the vault path is under the test directory.
 - **CRYPTO-001.** Consider a hard minimum password length (the 12-character advice is only a warning today).
 - **CICD-005.**
-  - Turn on immutable releases.
+  - Immutable releases: on since 2026-12-21.
   - Limit allowed actions to SHA-pinned ones.
   - Add a CODEOWNERS file.
   - Users install from the default branch, not from release tarballs, so keep `main` exactly at the released tag.
