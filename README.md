@@ -23,25 +23,26 @@
 
 ## What it does
 
-Oppacrypt is the desktop face for [`oppacrypt-cli`](https://github.com/hexawulf/oppacrypt-cli) and also integrates with the **Cryptomator** desktop application. Both parts work independently — you can use Oppacrypt vaults alone, Cryptomator vaults alone, or both together in one panel. Without Cryptomator installed, the panel looks and behaves identically to v0.9.0.
+Oppacrypt is the desktop face for [`oppacrypt-cli`](https://github.com/hexawulf/oppacrypt-cli) and also integrates with the **Cryptomator** desktop application. Both parts work independently — you can use Oppacrypt vaults alone, Cryptomator vaults alone, or both together in one panel. Without Cryptomator installed, the panel shows one extra caption line in its empty state and otherwise behaves identically to v0.9.0.
 
 - **Bar icon:** a teal (`#008F8B`) padlock drawn in native QML shapes — shackle closed when all vaults are closed, shackle clearly open when at least one vault of either kind is open.
 - **Oppacrypt (VeraCrypt-compatible) vaults:** list configured vaults, add existing vaults, remove entries from the list (never deletes vault files on disk), open read-write or read-only, close, close all, open mounted folders, and create new fixed-size `exFAT` or `ext4` vaults via `oppacrypt-cli` and `pkexec`.
-- **Cryptomator desktop vaults:** list vaults configured in Cryptomator, unlock them (closing the panel so Cryptomator's unlock window gets focus), lock them through Cryptomator's own tray menu, open mounted folders, and set optional Oppacrypt-only display labels without modifying Cryptomator's files.
+- **Cryptomator desktop vaults:** list vaults configured in Cryptomator, open an existing `.cryptomator` vault or start a new one, unlock them (closing the panel so Cryptomator's unlock window gets focus), lock them through Cryptomator's own tray menu, open mounted folders, and set optional Oppacrypt-only display labels without modifying Cryptomator's files.
 - **Always current, idle when nothing happens:** Oppacrypt status updates when `/run/oppacrypt` changes, and Cryptomator state updates via StatusNotifierItem signals and watched settings changes. With the panel closed and nothing happening, zero timers and zero child processes run.
 
 ## Cryptomator integration
 
-When `/usr/bin/cryptomator` is executable and Cryptomator's settings file lists at least one valid vault, a **Cryptomator** section appears below your Oppacrypt vaults (or below the setup card if `oppacrypt-cli` is not installed).
+When `/usr/bin/cryptomator` is executable, a **Cryptomator** section appears below your Oppacrypt vaults (or below the setup card if `oppacrypt-cli` is not installed) — even before Cryptomator lists any vault. With no vaults yet it shows one hint line and two buttons; with unreadable settings it shows a sanitized warning line instead.
 
 - **Passwords stay in Cryptomator:** Oppacrypt never asks for, reads, stores, or forwards a Cryptomator password, never requires root/polkit for Cryptomator, and never calls `cryptomator-cli`, `fusermount`, or Cryptomator's IPC socket.
 - **Unlock, lock, and reveal:** Unlocking clicks Cryptomator's tray menu or launches `/usr/bin/cryptomator <vault-path>` directly when the app is not running, then closes the panel so Cryptomator's window receives keyboard input. Locking clicks Cryptomator's own Lock menu entry (no forced unmount; if files are busy, Cryptomator shows its own dialog). Opening a folder re-verifies `/proc/self/mountinfo` for a live `fuse.fuse-nio-adapter` mount first.
+- **Open vault… and New vault…:** **Open vault…** lets you pick a `.cryptomator` vault directory in the system file picker and launches `/usr/bin/cryptomator <path>` detached (argv only); the path must be absolute, local and end in `.cryptomator`, otherwise Oppacrypt shows an error and launches nothing. **New vault…** launches `/usr/bin/cryptomator` with no argument. Both close the panel so Cryptomator's window gets the keyboard, and neither claims success — Cryptomator decides, and the vault row appears here once its settings change.
 - **Custom display labels:** Open `⋯` → **Change label…** to give a Cryptomator vault a custom name in Oppacrypt. Labels are stored separately in `${XDG_CONFIG_HOME:-$HOME/.config}/oppacrypt/cryptomator.json` (mode `0600`) so Cryptomator's own files are never modified and `vaults.json` stays 100% compatible with v0.9.0.
 - **Limits:**
   - Cryptomator's **tray icon** must be enabled in Cryptomator's preferences in order to lock vaults from Oppacrypt; without it, unlocked FUSE vaults still show as open with a folder button and a **Show in Cryptomator** action.
   - Cryptomator's tray menu is **not** a public stability-guaranteed API; Oppacrypt matches entries by vault name and submenu structure rather than translated text, and re-verifies entries at click time.
   - Two Cryptomator vaults with the **same name** cannot be told apart in that menu, so Oppacrypt does not unlock or lock them; rename one in Cryptomator.
-  - Creating, adding, or removing Cryptomator vaults is done in Cryptomator itself, not from Oppacrypt.
+  - Creating a vault still happens in Cryptomator's own window — **New vault…** only opens the app. Removing Cryptomator vaults is done in Cryptomator itself, not from Oppacrypt.
   - Only the native/AUR installation at `/usr/bin/cryptomator` is supported; **Flatpak is not supported**.
 
 ## Requirements

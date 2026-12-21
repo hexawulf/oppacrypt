@@ -42,6 +42,10 @@ Item {
   readonly property var oppaRows: (!root.needsSetup && service && service.rows) ? service.rows : []
   readonly property var cmRows: (service && service.cryptomatorRows) ? service.cryptomatorRows : []
   readonly property bool hasCryptomator: cmRows.length > 0
+  // W1: Cryptomator onboarding states. cmInstalled comes from the backend's
+  // binary probe; cmSettingsReason is "" when settings are fine or missing.
+  readonly property bool cmInstalled: !!(service && service.cryptomatorInstalled === true)
+  readonly property string cmSettingsReason: (service && typeof service.cryptomatorSettingsReason === "string") ? service.cryptomatorSettingsReason : ""
   readonly property int totalRows: oppaRows.length + cmRows.length
   readonly property bool hasOwnedOpen: {
     for (let i = 0; i < rows.length; i++) {
@@ -164,6 +168,23 @@ Item {
     }
   }
 
+  // W1: Open vault… result. Invalid picks launch nothing and surface an
+  // error through the service result banner; a valid pick launches
+  // Cryptomator and closes the panel so its window gets the keyboard.
+  function cryptomatorPickFinished(path, errorKey) {
+    if (!service || typeof service.cryptomatorPickFinished !== "function") return
+    let ok = service.cryptomatorPickFinished(path, errorKey)
+    if (ok) root.closePanelRequested()
+  }
+
+  // W1: New vault… launches Cryptomator with no argument and closes the
+  // panel; creating happens in Cryptomator's own window.
+  function newCryptomatorVault() {
+    if (isBusy || !service || typeof service.newCryptomatorVault !== "function") return
+    let ok = service.newCryptomatorVault()
+    if (ok) root.closePanelRequested()
+  }
+
   function lockCryptomatorRow(row) {
     if (!row || isBusy || !service || typeof service.lockCryptomator !== "function") return
     if (typeof service.clearLastResult === "function") service.clearLastResult()
@@ -251,6 +272,7 @@ Item {
     function onFilePicked(purpose, path, errorKey) {
       if (purpose === "add" && root.mode === "add") addForm.applyPickedPath(path, errorKey)
       else if (purpose === "create" && root.mode === "create") createForm.applyPickedPath(path, errorKey)
+      else if (purpose === "cryptomator" && root.mode === "list") root.cryptomatorPickFinished(path, errorKey)
     }
   }
 
@@ -637,6 +659,19 @@ Item {
         opacity: 0.85
       }
 
+      // W1/A5: one caption line when Cryptomator is not installed, only in
+      // this empty state (no Oppacrypt vaults). No install command, no link.
+      PlainText {
+        objectName: "emptyCryptomatorTip"
+        visible: !root.cmInstalled
+        Layout.fillWidth: true
+        horizontalAlignment: Text.AlignHCenter
+        text: tr.t("cryptomator.notInstalledTip")
+        font.pixelSize: Style.font.caption
+        wrapMode: Text.WordWrap
+        opacity: 0.85
+      }
+
       RowLayout {
         Layout.alignment: Qt.AlignHCenter
         spacing: Style.space(8)
@@ -751,11 +786,14 @@ Item {
       }
     }
 
-    // 6. Cryptomator section (shown below Oppacrypt rows or below SetupCard;
-    // completely absent when no Cryptomator vaults are present, D5).
+    // 6. Cryptomator section (W1): shown whenever the Cryptomator app is
+    // installed. With vaults: the unchanged rows plus one compact button
+    // row at the end. Without vaults: one line (empty hint or a sanitized
+    // warning reason) plus the same two buttons. Absent only when
+    // Cryptomator is not installed (the empty state carries a tip instead).
     ColumnLayout {
       objectName: "cryptomatorSection"
-      visible: !root.isBusy && root.mode === "list" && root.hasCryptomator
+      visible: !root.isBusy && root.mode === "list" && root.cmInstalled
       Layout.fillWidth: true
       spacing: Style.space(6)
 
@@ -767,6 +805,28 @@ Item {
         objectName: "cryptomatorSectionHeader"
         Layout.fillWidth: true
         text: tr.t("cryptomator.section")
+      }
+
+      // W1: settings exist but are unreadable -> sanitized warning reason.
+      PlainText {
+        objectName: "cryptomatorSettingsWarning"
+        visible: root.cmRows.length === 0 && root.cmSettingsReason !== ""
+        Layout.fillWidth: true
+        text: Model.sanitizeText(root.cmSettingsReason)
+        font.pixelSize: Style.font.caption
+        color: Commons.Color.urgent
+        wrapMode: Text.WordWrap
+      }
+
+      // W1: installed, no vaults yet (or no settings file yet).
+      PlainText {
+        objectName: "cryptomatorEmptyHint"
+        visible: root.cmRows.length === 0 && root.cmSettingsReason === ""
+        Layout.fillWidth: true
+        text: tr.t("cryptomator.empty")
+        font.pixelSize: Style.font.caption
+        opacity: 0.85
+        wrapMode: Text.WordWrap
       }
 
       Repeater {
@@ -789,6 +849,43 @@ Item {
           onEditLabelRequested: root.openLabelMode(modelData)
           onMenuToggled: root.menuRowIndex = (root.menuRowIndex === flatIndex ? -1 : flatIndex)
         }
+      }
+
+      // W1: the same two buttons in one compact row at the end of the
+      // section, in every installed state. Open vault… needs the system
+      // picker (A8: hidden while no FileChooser portal exists); New vault…
+      // launches Cryptomator directly. Both are disabled while busy.
+      RowLayout {
+        objectName: "cryptomatorActions"
+        Layout.fillWidth: true
+        spacing: Style.space(8)
+
+        Button {
+          objectName: "cmOpenVaultButton"
+          visible: !!(root.service && root.service.pickerAvailable)
+          text: Model.neutralizeMarkup(tr.t("cryptomator.openVault"))
+          bordered: true
+          focusable: true
+          enabled: !root.isBusy
+          fontSize: Style.font.caption
+          horizontalPadding: Style.space(8)
+          verticalPadding: Style.space(4)
+          onClicked: root.pickFile("cryptomator", "")
+        }
+
+        Button {
+          objectName: "cmNewVaultButton"
+          text: Model.neutralizeMarkup(tr.t("cryptomator.newVault"))
+          bordered: true
+          focusable: true
+          enabled: !root.isBusy
+          fontSize: Style.font.caption
+          horizontalPadding: Style.space(8)
+          verticalPadding: Style.space(4)
+          onClicked: root.newCryptomatorVault()
+        }
+
+        Item { Layout.fillWidth: true }
       }
     }
 

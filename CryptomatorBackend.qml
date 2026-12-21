@@ -424,6 +424,25 @@ Item {
     return { ok: true, messageKey: "" }
   }
 
+  // W1: launch Cryptomator with a vault path picked through the system
+  // picker (Open vault…). argv only, detached, through the existing
+  // launcher hook. The plugin never claims success: Cryptomator decides
+  // what the path means (an unknown vault is added, a known one is
+  // unlocked or revealed).
+  function openVaultPath(path) {
+    if (!binaryFound) return { ok: false, messageKey: "cryptomator.binaryMissing" }
+    _launchDetached([_effectiveBinary, String(path)])
+    return { ok: true, messageKey: "" }
+  }
+
+  // W1: launch Cryptomator with no argument (New vault…); its main window
+  // is where vaults are created.
+  function openNewVault() {
+    if (!binaryFound) return { ok: false, messageKey: "cryptomator.binaryMissing" }
+    _launchDetached([_effectiveBinary])
+    return { ok: true, messageKey: "" }
+  }
+
   // Re-read mountinfo before opening the folder; launch xdg-open only if the
   // vault's own expected mountpoint is currently mounted as fuse.fuse-nio-adapter.
   function openFolder(vaultId) {

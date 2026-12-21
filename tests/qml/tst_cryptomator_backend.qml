@@ -607,5 +607,63 @@ Item {
       verify(svc2.cryptomator.settingsReason.indexOf("256 KiB") !== -1, "oversized watched settings not reported")
       compare(Quickshell.fileLoads.length, loadsBefore, "the oversized watched file was re-read")
     }
+
+    // W1/A2: Open vault… launches exactly [/usr/bin/cryptomator, <path>],
+    // argv only, detached, through the existing launcher hook.
+    function test_openVaultPathLaunchesArgv() {
+      var calls = []
+      var svc = makeEnv({
+        settings: { directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }] },
+        launcherOverride: function(argv) { calls.push(argv.slice(0)) }
+      })
+      var res = svc.cryptomator.openVaultPath("/home/alex/vaults/personal.cryptomator")
+      compare(res.ok, true)
+      compare(calls.length, 1)
+      compare(calls[0].length, 2)
+      compare(calls[0][0], "/usr/bin/cryptomator")
+      compare(calls[0][1], "/home/alex/vaults/personal.cryptomator")
+    }
+
+    function test_openVaultPathRefusesWhenBinaryMissing() {
+      var calls = []
+      var svc = makeEnv({
+        binaryPresent: false,
+        settings: { directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }] },
+        launcherOverride: function(argv) { calls.push(argv.slice(0)) }
+      })
+      var res = svc.cryptomator.openVaultPath("/home/alex/v.cryptomator")
+      compare(res.ok, false)
+      compare(res.messageKey, "cryptomator.binaryMissing")
+      compare(calls.length, 0, "nothing launched")
+    }
+
+    // W1: New vault… launches exactly [/usr/bin/cryptomator], no argument.
+    function test_openNewVaultLaunchesNoArgument() {
+      var calls = []
+      var svc = makeEnv({
+        settings: { directories: [] },
+        launcherOverride: function(argv) { calls.push(argv.slice(0)) }
+      })
+      var res = svc.cryptomator.openNewVault()
+      compare(res.ok, true)
+      compare(calls.length, 1)
+      compare(calls[0].length, 1)
+      compare(calls[0][0], "/usr/bin/cryptomator")
+    }
+
+    // W1/A4: a settings file that appears after start still shows its vault
+    // (watched reload), so a vault created in Cryptomator appears later.
+    function test_settingsFileAppearingAfterStartShowsRow() {
+      var svc = makeEnv({}) // no settings file at start
+      compare(svc.cryptomatorInstalled, true)
+      compare(svc.cryptomatorSettingsReason, "", "a missing settings file is not an error")
+      compare(svc.cryptomatorRows.length, 0)
+      Quickshell.fileContents[settingsPath] = JSON.stringify({
+        directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }]
+      })
+      Quickshell.notifyFileChanged(settingsPath)
+      compare(svc.cryptomatorRows.length, 1, "the new vault row appears")
+      compare(svc.cryptomatorRows[0].path, "/home/alex/v1")
+    }
   }
 }
