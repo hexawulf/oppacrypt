@@ -1,5 +1,15 @@
 # Never commit vault files, build artifacts, or local test output
 *.vc
+*.hc
+*.tc
+# Secrets and keys
+.env
+.env.*
+*.pem
+*.key
+*.p12
+id_rsa*
+id_ed25519*
 *.tmp
 node_modules/
 coverage/
