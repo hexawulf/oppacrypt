@@ -20,13 +20,14 @@
 | Light theme (`catppuccin-latte`) | Cryptomator section | Unlock prompt | Create vault |
 |---|---|---|---|
 | ![Light list](docs/screenshots/list-light.png) | ![Cryptomator section](docs/screenshots/cryptomator-dark.png) | ![Password prompt](docs/screenshots/password-dark.png) | ![Create form](docs/screenshots/create-dark.png) |
+| ![Add form with Browse](docs/screenshots/add-browse-dark.png) | ![Add form with Browse, light](docs/screenshots/add-browse-light.png) | ![Cryptomator empty section](docs/screenshots/cryptomator-empty-dark.png) | ![Cryptomator empty section, light](docs/screenshots/cryptomator-empty-light.png) |
 
 ## What it does
 
 Oppacrypt is the desktop face for [`oppacrypt-cli`](https://github.com/hexawulf/oppacrypt-cli) and also integrates with the **Cryptomator** desktop application. Both parts work independently — you can use Oppacrypt vaults alone, Cryptomator vaults alone, or both together in one panel. Without Cryptomator installed, the panel shows one extra caption line in its empty state and otherwise behaves identically to v0.9.0.
 
 - **Bar icon:** a teal (`#008F8B`) padlock drawn in native QML shapes — shackle closed when all vaults are closed, shackle clearly open when at least one vault of either kind is open.
-- **Oppacrypt (VeraCrypt-compatible) vaults:** list configured vaults, add existing vaults, remove entries from the list (never deletes vault files on disk), open read-write or read-only, close, close all, open mounted folders, and create new fixed-size `exFAT` or `ext4` vaults via `oppacrypt-cli` and `pkexec`.
+- **Oppacrypt (VeraCrypt-compatible) vaults:** list configured vaults, add existing vaults (type the path or pick it with **Browse…**), remove entries from the list (never deletes vault files on disk), open read-write or read-only, close, close all, open mounted folders, and create new fixed-size `exFAT` or `ext4` vaults via `oppacrypt-cli` and `pkexec`.
 - **Cryptomator desktop vaults:** list vaults configured in Cryptomator, open an existing `.cryptomator` vault or start a new one, unlock them (closing the panel so Cryptomator's unlock window gets focus), lock them through Cryptomator's own tray menu, open mounted folders, and set optional Oppacrypt-only display labels without modifying Cryptomator's files.
 - **Always current, idle when nothing happens:** Oppacrypt status updates when `/run/oppacrypt` changes, and Cryptomator state updates via StatusNotifierItem signals and watched settings changes. With the panel closed and nothing happening, zero timers and zero child processes run.
 
@@ -50,6 +51,7 @@ When `/usr/bin/cryptomator` is executable, a **Cryptomator** section appears bel
 - [Omarchy](https://omarchy.org) desktop shell (Quickshell / Qt 6), tested on 4.6.1, with horizontal and vertical bars
 - For VeraCrypt-compatible vaults: `oppacrypt-cli` **v0.6.2 or newer** at `/usr/local/bin/oppacrypt-cli` and its polkit policy at `/usr/local/share/polkit-1/actions/dev.0xwulf.oppacrypt.policy`
 - For Cryptomator vaults (optional): Cryptomator desktop app at `/usr/bin/cryptomator` (for example from the AUR) with the tray icon enabled for locking
+- For the **Browse…** and **Open vault…** buttons: a working file chooser portal (`xdg-desktop-portal` with a backend such as `xdg-desktop-portal-gtk`). Without a portal those buttons are hidden and paths are typed by hand; the rest of the plugin is unaffected
 
 ## Install
 
