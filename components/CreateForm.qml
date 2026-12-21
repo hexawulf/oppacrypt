@@ -18,6 +18,9 @@ ColumnLayout {
   property string fsType: "exfat"
   property bool revealed: false
   property bool checkingPath: false
+  // Bumped on every wipe: a path check that started before it must not
+  // go on to create the vault with the password it captured.
+  property int _submitGen: 0
   property string errorMessage: ""
   // After a failed attempt the path is still there and the passwords are not.
   readonly property Item inputItem: pathField.text === "" ? pathField : pwField1
@@ -32,6 +35,8 @@ ColumnLayout {
     pwField1.text = ""
     pwField2.text = ""
     revealed = false
+    _submitGen += 1
+    checkingPath = false
   }
 
   function resetAndFocus() {
@@ -72,7 +77,9 @@ ColumnLayout {
 
     if (!root.service) return
     checkingPath = true
+    let gen = _submitGen
     root.service.checkPathExists(pre.path, function(exists) {
+      if (gen !== root._submitGen || !root.visible) return
       root.checkingPath = false
       let post = Model.validateCreateForm({
         path: pre.path,

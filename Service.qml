@@ -134,6 +134,8 @@ Item {
 
   function clearTransientState() {
     _secret = ""
+    // A pending path check may hold a form's password in its callback.
+    _dropExistsRun()
     _pendingAddAfterCreate = false
     _pendingCreatePath = ""
     _pendingCreateLabel = ""

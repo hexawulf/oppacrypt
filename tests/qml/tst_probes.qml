@@ -74,4 +74,25 @@ TestCase {
     probe.probe("/home/alex/a.json", function(n) { sizes.push(n) })
     compare(sizes, [42])
   }
+
+  // SECRETS-001: closing the panel or locking drops a pending path check,
+  // so its callback (which holds the form's password) never runs.
+  function test_wipeDropsPendingPathCheck() {
+    Quickshell.reset()
+    var procs = []
+    Quickshell.processHandler = function(argv, stdin, proc) {
+      if (argv[0] === "test") { procs.push(proc); return { async: true } }
+      return { exitCode: 0, stdout: "" }
+    }
+    var svc = createTemporaryObject(serviceComp, tc, {
+      _uidOverride: 1000,
+      _autoInit: false,
+      _runDirOverride: "/nonexistent"
+    })
+    var answers = []
+    svc.checkPathExists("/home/alex/new.vc", function(e) { answers.push(e) })
+    svc.handleSessionLockedChanged(true)
+    procs[0].finish(1, "", "")
+    compare(answers, [], "a dropped path check still answered")
+  }
 }
