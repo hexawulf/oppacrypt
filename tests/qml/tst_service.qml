@@ -307,7 +307,8 @@ TestCase {
     compare(svc.vaultsFileDamaged, true)
     compare(svc.vaultsFileError, "file exceeds 64 KiB limit")
     verify(statArgv !== null, "no size probe ran before the load")
-    compare(statArgv, ["/usr/bin/stat", "-c", "%s", configPath])
+    // -L: a symlinked vaults.json is measured by its target (INJECTION-001).
+    compare(statArgv, ["/usr/bin/stat", "-L", "-c", "%s", configPath])
     verify(Quickshell.fileLoads.indexOf(configPath) === -1, "the oversized file was read in full")
     compare(svc.saveVaultsConfig([]), false)
 

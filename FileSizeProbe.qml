@@ -4,7 +4,8 @@ import Quickshell.Io
 
 // Size probe run before a FileView reads a file, so a file already known to
 // exceed a limit is never read in full (W3.2). stat(1) runs with an argv
-// array and an absolute path; the callback receives the size in bytes, or
+// array and an absolute path, and follows symlinks (-L): FileView reads the
+// target, so the target's size is the one to check. The callback receives the size in bytes, or
 // -1 when the size is unknown (missing file, unreadable, stat failed) — in
 // that case the caller loads the FileView and lets its own error handling
 // report what is wrong, exactly as before. One probe in flight per instance;
@@ -22,7 +23,7 @@ Item {
     _drop(_current)
     var run = runComp.createObject(root, {
       callback: callback,
-      command: ["/usr/bin/stat", "-c", "%s", path]
+      command: ["/usr/bin/stat", "-L", "-c", "%s", path]
     })
     _current = run
     run.launch()
