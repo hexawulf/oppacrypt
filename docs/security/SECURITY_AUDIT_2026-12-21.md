@@ -816,4 +816,4 @@ None. The verifier confirmed all 27 findings. It corrected two claims, which are
 | real shell | `tests/e2e/real-shell.sh` | full Omarchy shell in a sandbox | widget answers after add, reload and restart |
 | idle check | `tests/e2e/idle-check.sh` | 60 s with the panel closed | 0 timers, 0 child processes, 0 CLI calls |
 
-Every regression test added in this PR was run against the code before its fix and failed there; the failing and passing logs were kept with the audit's working files.
+25 tests were added (9 Node, 16 QML). Each code fix has at least one test that fails on the code before it, and the rest are controls that pass on both. The CI and `.gitignore` changes were checked with actionlint and zizmor instead. The CI and `.gitignore` changes were checked with actionlint and zizmor instead. The failing and passing logs are kept with the audit's working files.
