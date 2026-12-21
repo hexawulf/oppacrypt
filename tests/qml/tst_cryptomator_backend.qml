@@ -95,7 +95,7 @@ Item {
           if (o.withCli === false) return { exitCode: 127, stdout: "" }
           return { exitCode: 0, stdout: "oppacrypt-cli 0.6.2\n" }
         }
-        if (argv[1] === "status") {
+        if (argv.indexOf("status") !== -1) {
           return {
             exitCode: 0,
             stdout: JSON.stringify({
@@ -108,6 +108,9 @@ Item {
         }
         if (argv[0] === "pkexec" && typeof o.onPriv === "function") {
           return o.onPriv(argv, stdin, proc)
+        }
+        if (argv[0] === "/usr/bin/stat" && typeof o.onStat === "function") {
+          return o.onStat(argv)
         }
         return { exitCode: 0, stdout: "" }
       }
@@ -569,6 +572,40 @@ Item {
       compare(svc.cryptomatorPresent, true)
       compare(svc.cryptomatorRows.length, 1)
       compare(svc.cryptomatorRows[0].state, "locked")
+    }
+
+    // W3.2: Cryptomator's settings.json is size-probed before the FileView
+    // reads it, on first load and on every watched change.
+    function test_settingsReadIsBounded() {
+      var huge = JSON.stringify({ directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }] }) + " ".repeat(300000)
+      var big = true
+      function statHandler(argv) {
+        var p = argv[argv.length - 1]
+        if (p === settingsPath) return { exitCode: 0, stdout: big ? "300000" : "120" }
+        return { exitCode: 0, stdout: "" }
+      }
+      var svc = makeEnv({ settings: huge, onStat: statHandler })
+      compare(svc.cryptomatorPresent, false)
+      compare(svc.cryptomatorRows.length, 0)
+      verify(svc.cryptomator.settingsReason.indexOf("256 KiB") !== -1, "oversized settings not reported: " + svc.cryptomator.settingsReason)
+      verify(Quickshell.fileLoads.indexOf(settingsPath) === -1, "the oversized settings file was read in full")
+
+      // Positive control: small settings are probed and read.
+      big = false
+      var svc2 = makeEnv({
+        settings: { directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }] },
+        onStat: statHandler
+      })
+      compare(svc2.cryptomatorPresent, true)
+      verify(Quickshell.fileLoads.indexOf(settingsPath) !== -1, "the small settings file was not read")
+
+      // A watched change that grows over the limit is not re-read either.
+      var loadsBefore = Quickshell.fileLoads.length
+      big = true
+      Quickshell.fileContents[settingsPath] = huge
+      Quickshell.notifyFileChanged(settingsPath)
+      verify(svc2.cryptomator.settingsReason.indexOf("256 KiB") !== -1, "oversized watched settings not reported")
+      compare(Quickshell.fileLoads.length, loadsBefore, "the oversized watched file was re-read")
     }
   }
 }

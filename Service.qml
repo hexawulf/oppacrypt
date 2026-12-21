@@ -31,9 +31,11 @@ Item {
   property bool _autoInit: true
   property string _runDirOverride: ""
   property string _cmBinaryOverride: ""
+  property int _statusTimeoutMsOverride: 0
 
   readonly property string _effectiveCli: _cliBinaryOverride !== "" ? _cliBinaryOverride : cliPath
   readonly property string _effectivePolicy: _policyPathOverride !== "" ? _policyPathOverride : policyPath
+  readonly property int _effectiveStatusTimeoutMs: _statusTimeoutMsOverride > 0 ? _statusTimeoutMsOverride : Model.STATUS_TIMEOUT_MS
   readonly property string configPath: _configPathOverride !== ""
     ? _configPathOverride
     : Model.configPathForEnv(Quickshell.env("XDG_CONFIG_HOME"), Quickshell.env("HOME"))
@@ -73,7 +75,9 @@ Item {
   property bool awaitingPolkit: false
   property var lastResult: null
   property string statusError: ""
+  property bool statusTimedOut: false
   property bool refreshing: false
+  property bool _statusReported: false
 
   // Internal transient state. Never persisted, logged, or exposed via IPC.
   property string _secret: ""
@@ -171,8 +175,19 @@ Item {
       recomputeRows()
       return
     }
-    vaultsFileView.path = ""
-    vaultsFileView.path = configPath
+    // Probe the size first: a file over the limit is never read in full.
+    vaultsProbe.probe(configPath, function(size) {
+      if (size > Model.MAX_VAULTS_BYTES) {
+        root._vaultsLoaded = true
+        root.configuredVaults = []
+        root.vaultsFileDamaged = true
+        root.vaultsFileError = Model.ERR_VAULTS_TOO_BIG
+        root.recomputeRows()
+        return
+      }
+      vaultsFileView.path = ""
+      vaultsFileView.path = configPath
+    })
   }
 
   function applyVaultsText(raw) {
@@ -209,7 +224,7 @@ Item {
     saveProc.payload = payload
     saveProc.command = [
       "sh", "-c",
-      'umask 077 && mkdir -p "$1" && tmp="$1/.vaults.json.tmp.$$" && cat > "$tmp" && chmod 0600 "$tmp" && mv -f "$tmp" "$2"',
+      'umask 077 && mkdir -p "$1" && tmp="$(/usr/bin/mktemp "$1/.vaults.json.tmp.XXXXXX")" && cat > "$tmp" && chmod 0600 "$tmp" && mv -f "$tmp" "$2" || { if [ -n "$tmp" ]; then /usr/bin/rm -f "$tmp"; fi; exit 1; }',
       "oppacrypt-save",
       dir,
       configPath
@@ -230,13 +245,32 @@ Item {
       paths.push(configuredVaults[i].path)
     }
     refreshing = true
-    statusProc.command = Model.buildStatusArgv(paths, _effectiveCli)
+    _statusReported = false
+    statusProc.command = Model.buildStatusCmdArgv(paths, _effectiveCli, _effectiveStatusTimeoutMs)
     statusProc.launch()
   }
 
-  function _statusDone(error) {
+  // The status wrapper (timeout(1) + bash + head cap) is stopped from here:
+  // report the timeout at once so close-on-lock goes on with the last known
+  // state, then ask the wrapper to terminate its whole process group.
+  // timeout(1) escalates to KILL after its grace period if TERM is ignored.
+  function _onStatusTimeout() {
+    if (_statusReported || !statusProc.running) return
+    _statusReported = true
+    _statusDone(Model.ERR_STATUS_TIMEOUT, true)
+    if (statusProc.running) statusProc.signal(15)
+  }
+
+  function _statusDone(error, timedOut) {
     refreshing = false
     statusError = error
+    statusTimedOut = timedOut === true && error !== ""
+    _statusDeferredWork()
+  }
+
+  // Work that must happen when a status run ends, however it ended: run a
+  // refresh that was requested while one was in flight, or finish close-on-lock.
+  function _statusDeferredWork() {
     if (_refreshAgain) {
       _refreshAgain = false
       refreshStatus()
@@ -245,7 +279,7 @@ Item {
     // Close on lock with fresh knowledge, or with the last one if status failed.
     if (_lockClosePending && !busy) {
       _lockClosePending = false
-      _lockCheckFailed = error !== ""
+      _lockCheckFailed = statusError !== ""
       closeAllOwnedVaults(true)
     }
   }
@@ -756,11 +790,29 @@ Item {
     stderr: StdioCollector { id: statusErr; waitForEnd: true }
     onFailedToStart: root._statusDone("oppacrypt-cli could not start")
     onExited: function(exitCode) {
+      // A timeout was already reported for this run; only finish deferred work.
+      if (root._statusReported) {
+        root._statusReported = false
+        root._statusDeferredWork()
+        return
+      }
+      // The wrapper caps the read at MAX_STATUS_BYTES + 1; anything over the
+      // limit means the output was truncated and must not be parsed.
+      var outText = String(statusOut.text || "")
+      if (Model.utf8ByteLength(outText) > Model.MAX_STATUS_BYTES) {
+        root._statusDone(Model.ERR_STATUS_TOO_BIG)
+        return
+      }
+      // timeout(1): 124 = deadline reached, 137 = KILL after the grace period.
+      if (exitCode === 124 || exitCode === 137) {
+        root._statusDone(Model.ERR_STATUS_TIMEOUT, true)
+        return
+      }
       if (exitCode !== 0) {
         root._statusDone(Model.sanitizeText(String(statusErr.text || "")).slice(0, 240) || ("status exit " + exitCode))
         return
       }
-      var parsed = Model.parseStatusJson(String(statusOut.text || ""))
+      var parsed = Model.parseStatusJson(outText)
       if (!parsed.ok) {
         root._statusDone(parsed.error)
         return
@@ -777,6 +829,19 @@ Item {
     }
   }
   property string _openFolderAfterStatus: ""
+
+  // Runs only while a status process is in flight; never while idle.
+  Timer {
+    id: statusTimeoutTimer
+    interval: root._effectiveStatusTimeoutMs
+    repeat: false
+    running: statusProc.running
+    onTriggered: root._onStatusTimeout()
+  }
+
+  FileSizeProbe {
+    id: vaultsProbe
+  }
 
   Job {
     id: saveProc

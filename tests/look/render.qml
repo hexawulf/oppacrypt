@@ -41,6 +41,7 @@ Scope {
     "error-busy",
     "error-denied",
     "error-status",
+    "error-status-timeout",
     "create-failed",
     "add",
     "create",
@@ -83,6 +84,7 @@ Scope {
     property bool awaitingPolkit: false
     property var lastResult: null
     property string statusError: ""
+    property bool statusTimedOut: false
 
     signal operationFinished(string action, int exitCode, string kind, bool focusPassword)
     signal wipeRequested()
@@ -189,6 +191,7 @@ Scope {
     fakeService.awaitingPolkit = false
     fakeService.lastResult = null
     fakeService.statusError = ""
+    fakeService.statusTimedOut = false
     fakeService.openVaults = []
     fakeService.rows = []
     fakeService.cryptomatorRows = []
@@ -243,6 +246,10 @@ Scope {
     } else if (name === "error-status") {
       fakeService.rows = fixtureRows()
       fakeService.statusError = "oppacrypt-cli could not start"
+    } else if (name === "error-status-timeout") {
+      fakeService.rows = fixtureRows()
+      fakeService.statusError = "status check timed out"
+      fakeService.statusTimedOut = true
     } else if (name === "create-failed") {
       panelContent.mode = "create"
       fakeService.lastResult = Model.mapExitCode("create", 1, "oppacrypt-cli: create /home/alex/vaults/new.vc: permission denied")

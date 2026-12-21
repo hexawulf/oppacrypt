@@ -19,6 +19,8 @@ Item {
 
   function reload() {
     if (path === "") return
+    // Test observation point: every real read of the file goes through here.
+    Quickshell.fileLoads = Quickshell.fileLoads.concat([fv.path])
     if (Quickshell.fileContents && Quickshell.fileContents[path] !== undefined && Quickshell.fileContents[path] !== null) {
       _content = String(Quickshell.fileContents[path])
       loaded()
