@@ -12,7 +12,8 @@ function shippedQmlFiles() {
   const files = [
     path.join(ROOT, 'Panel.qml'),
     path.join(ROOT, 'Service.qml'),
-    path.join(ROOT, 'Job.qml')
+    path.join(ROOT, 'Job.qml'),
+    path.join(ROOT, 'FileSizeProbe.qml')
   ];
   const compDir = path.join(ROOT, 'components');
   for (const name of fs.readdirSync(compDir)) {
@@ -105,4 +106,25 @@ test('markup, control chars and bidi overrides are neutralized in labels, paths 
   assert.equal(mapped.detail.includes('\x1b'), false);
   const safeErr = Model.neutralizeMarkup(mapped.detail);
   assert.equal(safeErr.includes('<a '), false);
+});
+
+// W3.3: saves must not use predictable temp names (".tmp.$$" was guessable and
+// allowed symlink attacks in a shared directory) and must use mktemp instead.
+test('saves use mktemp, never the predictable .tmp.$$ name', () => {
+  for (const rel of ['Service.qml', 'CryptomatorBackend.qml']) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.equal(src.includes('.tmp.$$'), false, `predictable temp name left in ${rel}`);
+    assert.equal(src.includes('$$'), false, `PID-based temp name left in ${rel}`);
+    assert.ok(src.includes('mktemp'), `mktemp missing in ${rel}`);
+  }
+});
+
+// W3.3: the Cryptomator labels payload must travel on stdin, not in argv
+// (argv is visible in the process list to every user on the machine).
+test('labels save payload is not passed as an argv element', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'CryptomatorBackend.qml'), 'utf8');
+  const m = src.match(/saveLabelsProc\.command\s*=\s*\[([\s\S]*?)\]/);
+  assert.ok(m, 'saveLabelsProc.command assignment not found');
+  const argvBlock = m[1];
+  assert.ok(!/payload/.test(argvBlock), 'payload still referenced in the save argv');
 });

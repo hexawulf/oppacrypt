@@ -212,9 +212,35 @@ Item {
       recomputeRows()
       return
     }
-    fallbackSettingsView.path = ""
-    primarySettingsView.path = ""
-    primarySettingsView.path = _effectivePrimarySettings
+    // Probe the size first: a file over the limit is never read in full.
+    primarySettingsProbe.probe(_effectivePrimarySettings, function(size) {
+      if (size > Cryptomator.MAX_SETTINGS_BYTES) {
+        root._settingsTooBig()
+        return
+      }
+      fallbackSettingsView.path = ""
+      primarySettingsView.path = ""
+      primarySettingsView.path = root._effectivePrimarySettings
+    })
+  }
+
+  function _settingsTooBig() {
+    settingsVaults = []
+    settingsReason = Cryptomator.ERR_SETTINGS_TOO_BIG
+    recomputeRows()
+  }
+
+  // Watched reload, size-probed like the initial load.
+  function _reloadWatchedSettings(view, probe) {
+    var path = view.path
+    if (path === "") return
+    probe.probe(path, function(size) {
+      if (size > Cryptomator.MAX_SETTINGS_BYTES) {
+        root._settingsTooBig()
+        return
+      }
+      view.reload()
+    })
   }
 
   function _applySettingsText(raw) {
@@ -242,8 +268,18 @@ Item {
       recomputeRows()
       return
     }
-    labelsFileView.path = ""
-    labelsFileView.path = _effectiveLabelsPath
+    labelsProbe.probe(_effectiveLabelsPath, function(size) {
+      if (size > Cryptomator.MAX_LABELS_BYTES) {
+        root._labelsLoaded = true
+        root.labelsMap = {}
+        root.labelsFileDamaged = true
+        root.labelsFileError = Cryptomator.ERR_LABELS_TOO_BIG
+        root.recomputeRows()
+        return
+      }
+      labelsFileView.path = ""
+      labelsFileView.path = root._effectiveLabelsPath
+    })
   }
 
   function _applyLabelsText(raw) {
@@ -495,15 +531,17 @@ Item {
     labelsMap = next
     recomputeRows()
 
+    // The payload travels on stdin, never as an argv element (argv is visible
+    // in the process list). mktemp gives an unpredictable name in the target
+    // folder; the temp file is removed again if any step fails.
     saveLabelsProc.command = [
       "sh", "-c",
-      'umask 077 && mkdir -p "$1" && tmp="$1/.cryptomator.json.tmp.$$" && printf \'%s\' "$3" > "$tmp" && chmod 0600 "$tmp" && mv -f "$tmp" "$2"',
+      'umask 077 && mkdir -p "$1" && tmp="$(/usr/bin/mktemp "$1/.cryptomator.json.tmp.XXXXXX")" && cat > "$tmp" && chmod 0600 "$tmp" && mv -f "$tmp" "$2" || { if [ -n "$tmp" ]; then /usr/bin/rm -f "$tmp"; fi; exit 1; }',
       "oppacrypt-save-cm-labels",
       dir,
-      _effectiveLabelsPath,
-      payload
+      _effectiveLabelsPath
     ]
-    saveLabelsProc.launch()
+    saveLabelsProc.save(payload)
     return { ok: true, errorKey: "" }
   }
 
@@ -561,12 +599,27 @@ Item {
 
   Job {
     id: saveLabelsProc
+    property string payload: ""
+    // Launch the prepared command with the payload on stdin. Kept inside this
+    // block so no other part of the backend ever touches stdin.
+    function save(payloadText) {
+      payload = payloadText
+      stdinEnabled = true
+      launch()
+    }
     function failed() {
+      payload = ""
       root.loadLabels()
       root.saveFailed()
     }
     onFailedToStart: failed()
+    onStarted: {
+      write(payload)
+      payload = ""
+      stdinEnabled = false
+    }
     onExited: function(exitCode) {
+      payload = ""
       if (exitCode !== 0) failed()
       // A refresh during the save has read the old file.
       else root.loadLabels()
@@ -577,12 +630,19 @@ Item {
     id: primarySettingsView
     path: ""
     watchChanges: true
-    onFileChanged: reload()
+    onFileChanged: root._reloadWatchedSettings(primarySettingsView, primarySettingsProbe)
     onLoaded: root._applySettingsText(text())
     onLoadFailed: function(error) {
       if (error === FileViewError.FileNotFound && root._effectiveFallbackSettings !== "") {
-        fallbackSettingsView.path = ""
-        fallbackSettingsView.path = root._effectiveFallbackSettings
+        // Probe the fallback before reading it, like the primary file.
+        fallbackSettingsProbe.probe(root._effectiveFallbackSettings, function(size) {
+          if (size > Cryptomator.MAX_SETTINGS_BYTES) {
+            root._settingsTooBig()
+            return
+          }
+          fallbackSettingsView.path = ""
+          fallbackSettingsView.path = root._effectiveFallbackSettings
+        })
       } else {
         root.settingsVaults = []
         root.settingsReason = error === FileViewError.FileNotFound ? "" : "unreadable settings"
@@ -595,7 +655,7 @@ Item {
     id: fallbackSettingsView
     path: ""
     watchChanges: true
-    onFileChanged: reload()
+    onFileChanged: root._reloadWatchedSettings(fallbackSettingsView, fallbackSettingsProbe)
     onLoaded: root._applySettingsText(text())
     onLoadFailed: function(error) {
       root.settingsVaults = []
@@ -634,4 +694,8 @@ Item {
       root.recomputeRows()
     }
   }
+
+  FileSizeProbe { id: primarySettingsProbe }
+  FileSizeProbe { id: fallbackSettingsProbe }
+  FileSizeProbe { id: labelsProbe }
 }

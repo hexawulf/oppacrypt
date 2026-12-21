@@ -8,6 +8,7 @@ QtObject {
   property var startedProcesses: []
   property var fileContents: ({})
   property var fileErrors: ({})
+  property var fileLoads: []
   property var missingPrograms: []
 
   signal fileChangedNotification(string changedPath)
@@ -19,6 +20,7 @@ QtObject {
     startedProcesses = []
     fileContents = {}
     fileErrors = {}
+    fileLoads = []
     missingPrograms = []
   }
 

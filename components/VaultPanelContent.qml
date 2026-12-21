@@ -387,7 +387,7 @@ Item {
     // The list below may be out of date when the CLI could not be asked.
     BorderSurface {
       objectName: "statusErrorBanner"
-      visible: root.mode === "list" && !root.needsSetup && !!(root.service && root.service.statusError)
+      visible: root.mode === "list" && !root.needsSetup && !!(root.service && (root.service.statusError !== "" || root.service.statusTimedOut))
       Layout.fillWidth: true
       implicitHeight: stText.implicitHeight + Style.space(10)
       radius: Style.cornerRadius
@@ -398,7 +398,9 @@ Item {
         id: stText
         anchors.fill: parent
         anchors.margins: Style.space(5)
-        text: tr.t("result.statusFailed").arg(Model.sanitizeText(root.service ? root.service.statusError : ""))
+        text: root.service && root.service.statusTimedOut
+          ? tr.t("result.statusTimeout")
+          : tr.t("result.statusFailed").arg(Model.sanitizeText(root.service ? root.service.statusError : ""))
         font.pixelSize: Style.font.caption
         wrapMode: Text.WordWrap
       }

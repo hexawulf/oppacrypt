@@ -63,6 +63,7 @@
   "result.other": "Operation failed: %1",
   "result.busyOp": "Another vault operation is already running.",
   "result.statusFailed": "The vault status could not be read, so this list may be out of date: %1",
+  "result.statusTimeout": "The vault status check took too long and was stopped, so this list may be out of date.",
   "add.title": "Add an existing vault",
   "add.pathLabel": "Path of the vault file, with the file name",
   "add.pathPlaceholder": "/home/alex/vaults/keys.vc",

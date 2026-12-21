@@ -45,7 +45,7 @@ Item {
       Quickshell.processHandler = function(argv, stdin, proc) {
         if (argv[0] === "test") return { exitCode: o.noApp ? 1 : 0 }
         if (argv[1] === "version") return o.cli ? { exitCode: 0, stdout: "oppacrypt-cli 0.6.2\n" } : { exitCode: 127, stdout: "" }
-        if (argv[1] === "status") return { exitCode: 0, stdout: JSON.stringify({ schema: 1, version: "0.6.2", open: o.open || [], vaults: [] }) }
+        if (argv.indexOf("status") !== -1) return { exitCode: 0, stdout: JSON.stringify({ schema: 1, version: "0.6.2", open: o.open || [], vaults: [] }) }
         if (argv[0] === "pkexec") return o.onPriv(proc)
         if (argv[3] === "oppacrypt-save-cm-labels") { saveProc = proc; return { async: true } }
         return { exitCode: 0, stdout: "" }
@@ -193,7 +193,7 @@ Item {
       var svc = make({ vaults: [{ id: "a", path: "/home/alex/a", displayName: "Taxes" }], items: [tray([{ text: "Taxes", children: ["Unlock"] }])] })
       compare(svc.setCryptomatorLabel("a", "New").ok, true)
       svc.probeAndRefresh()
-      Quickshell.fileContents[labelsPath] = saveProc.command[6]
+      Quickshell.fileContents[labelsPath] = saveProc.writtenStdin
       saveProc.finish(0, "", "")
       compare(svc.cryptomatorRows[0].label, "New")
     }
