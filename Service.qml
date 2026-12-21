@@ -51,6 +51,8 @@ Item {
   // Cryptomator backend (reads settings, observes tray menu, reads mountinfo on demand).
   readonly property alias cryptomator: cmBackend
   readonly property bool cryptomatorPresent: cmBackend.present
+  readonly property bool cryptomatorInstalled: cmBackend.binaryFound
+  readonly property string cryptomatorSettingsReason: cmBackend.settingsReason
   readonly property var cryptomatorRows: cmBackend.rows
   readonly property bool cryptomatorTrayUsable: cmBackend.trayUsable
   readonly property bool cryptomatorLabelsDamaged: cmBackend.labelsFileDamaged
@@ -565,6 +567,72 @@ Item {
 
   function setCryptomatorLabel(vaultId, label) {
     return cmBackend.setLabel(vaultId, label)
+  }
+
+  // W1: finish a "cryptomator" picker run (Open vault…). A conversion
+  // errorKey or an invalid path launches nothing and shows a clear error;
+  // a valid path launches Cryptomator with it and claims no success.
+  function cryptomatorPickFinished(path, errorKey) {
+    if (errorKey !== "") {
+      lastResult = {
+        action: "cryptomator-open",
+        exitCode: -1,
+        kind: "error",
+        neutral: false,
+        focusPassword: false,
+        messageKey: String(errorKey),
+        detail: ""
+      }
+      return false
+    }
+    var p = String(path === undefined || path === null ? "" : path)
+    if (!Model.isCryptomatorVaultPath(p)) {
+      lastResult = {
+        action: "cryptomator-open",
+        exitCode: -1,
+        kind: "error",
+        neutral: false,
+        focusPassword: false,
+        messageKey: "cryptomator.openInvalid",
+        detail: ""
+      }
+      return false
+    }
+    var res = cmBackend.openVaultPath(p)
+    if (!res || !res.ok) {
+      lastResult = {
+        action: "cryptomator-open",
+        exitCode: -1,
+        kind: "error",
+        neutral: false,
+        focusPassword: false,
+        messageKey: (res && res.messageKey) ? String(res.messageKey) : "result.other",
+        detail: ""
+      }
+      return false
+    }
+    clearLastResult() // no success claim: Cryptomator decides
+    return true
+  }
+
+  // W1: New vault… launches Cryptomator with no argument; creating happens
+  // in Cryptomator's own window.
+  function newCryptomatorVault() {
+    var res = cmBackend.openNewVault()
+    if (!res || !res.ok) {
+      lastResult = {
+        action: "cryptomator-new",
+        exitCode: -1,
+        kind: "error",
+        neutral: false,
+        focusPassword: false,
+        messageKey: (res && res.messageKey) ? String(res.messageKey) : "result.other",
+        detail: ""
+      }
+      return false
+    }
+    clearLastResult()
+    return true
   }
 
   function takeLockCheckFailed() {

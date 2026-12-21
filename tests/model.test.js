@@ -447,3 +447,29 @@ test('fileUrlToPath converts file URLs and rejects hostile input', () => {
     assert.equal(Model.fileUrlToPath(bad).ok, false);
   }
 });
+
+test('isCryptomatorVaultPath accepts only absolute local .cryptomator paths', () => {
+  // Happy paths.
+  assert.equal(Model.isCryptomatorVaultPath('/home/alex/vaults/personal.cryptomator'), true);
+  assert.equal(Model.isCryptomatorVaultPath('/home/alex/.local/share/Cryptomator/vaults/Work.cryptomator'), true);
+  // Wrong suffix (A3).
+  assert.equal(Model.isCryptomatorVaultPath('/home/alex/vaults/keys.vc'), false);
+  assert.equal(Model.isCryptomatorVaultPath('/home/alex/vaults/personal.cryptomator/'), false);
+  assert.equal(Model.isCryptomatorVaultPath('/home/alex/vaults/personal'), false);
+  // Relative paths (A3).
+  assert.equal(Model.isCryptomatorVaultPath('vaults/personal.cryptomator'), false);
+  assert.equal(Model.isCryptomatorVaultPath('personal.cryptomator'), false);
+  assert.equal(Model.isCryptomatorVaultPath(''), false);
+  // URLs are not paths (A3): the picker converts first, this is a backstop.
+  assert.equal(Model.isCryptomatorVaultPath('file:///home/alex/v.cryptomator'), false);
+  assert.equal(Model.isCryptomatorVaultPath('https://example.com/v.cryptomator'), false);
+  // Document-portal FUSE paths (A3): root under pkexec cannot read them.
+  assert.equal(Model.isCryptomatorVaultPath('/run/user/1000/doc/abc/v.cryptomator'), false);
+  assert.equal(Model.isCryptomatorVaultPath('/run/flatpak/doc/abc/v.cryptomator'), false);
+  // Control characters and non-strings never crash (A3).
+  assert.equal(Model.isCryptomatorVaultPath('/home/alex/v\u0000.cryptomator'), false);
+  assert.equal(Model.isCryptomatorVaultPath('/home/alex/v\n.cryptomator'), false);
+  for (const bad of [null, undefined, 42, {}, []]) {
+    assert.equal(Model.isCryptomatorVaultPath(bad), false);
+  }
+});

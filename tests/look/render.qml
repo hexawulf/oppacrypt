@@ -27,6 +27,7 @@ Scope {
     "create",
     "cm-combined",
     "cm-nolock",
+    "cm-empty",
     "cm-label"
   ] : [
     "setup-missing-cli",
@@ -48,6 +49,8 @@ Scope {
     "cm-combined",
     "cm-only",
     "cm-nolock",
+    "cm-empty",
+    "cm-unreadable",
     "cm-setup",
     "cm-label",
     "cm-labels-damaged",
@@ -69,6 +72,8 @@ Scope {
     property var rows: []
     property var cryptomatorRows: []
     property bool cryptomatorPresent: cryptomatorRows.length > 0
+    property bool cryptomatorInstalled: false
+    property string cryptomatorSettingsReason: ""
     property bool cryptomatorLabelsDamaged: false
     property string cryptomatorLabelsError: ""
     property int openCount: {
@@ -192,9 +197,12 @@ Scope {
     fakeService.awaitingPolkit = false
     fakeService.lastResult = null
     fakeService.statusError = ""
+    fakeService.statusTimedOut = false
     fakeService.openVaults = []
     fakeService.rows = []
     fakeService.cryptomatorRows = []
+    fakeService.cryptomatorInstalled = false
+    fakeService.cryptomatorSettingsReason = ""
     fakeService.cryptomatorLabelsDamaged = false
     fakeService.cryptomatorLabelsError = ""
     panelContent.mode = "list"
@@ -257,7 +265,15 @@ Scope {
       panelContent.mode = "add"
     } else if (name === "create") {
       panelContent.mode = "create"
+    } else if (name === "cm-empty") {
+      // W1/A1: installed, no vaults, no settings file -> hint + both buttons.
+      fakeService.cryptomatorInstalled = true
+    } else if (name === "cm-unreadable") {
+      // W1: installed, settings unreadable -> sanitized warning + buttons.
+      fakeService.cryptomatorInstalled = true
+      fakeService.cryptomatorSettingsReason = "unreadable settings"
     } else if (name === "cm-combined") {
+      fakeService.cryptomatorInstalled = true
       let baseCfg = [
         { path: "/home/alex/vaults/personal-keys.vc", label: "Personal Keys", readOnly: false },
         { path: "/home/alex/Documents/archive/work-credentials-2026.vc", label: "Work Credentials", readOnly: false }
@@ -275,24 +291,29 @@ Scope {
       panelContent.selectedIndex = 2
       panelContent.menuRowIndex = 3
     } else if (name === "cm-only") {
+      fakeService.cryptomatorInstalled = true
       fakeService.rows = []
       fakeService.cryptomatorRows = fixtureCmRows("all")
       panelContent.selectedIndex = 0
     } else if (name === "cm-nolock") {
+      fakeService.cryptomatorInstalled = true
       fakeService.rows = []
       fakeService.cryptomatorRows = fixtureCmRows("nolock")
       panelContent.selectedIndex = 0
     } else if (name === "cm-setup") {
+      fakeService.cryptomatorInstalled = true
       fakeService.cliFound = false
       fakeService.cliVersion = ""
       fakeService.policyFound = false
       fakeService.cryptomatorRows = fixtureCmRows("combined")
       panelContent.selectedIndex = 0
     } else if (name === "cm-label") {
+      fakeService.cryptomatorInstalled = true
       let cm = fixtureCmRows("combined")
       fakeService.cryptomatorRows = cm
       panelContent.openLabelMode(cm[0])
     } else if (name === "cm-labels-damaged") {
+      fakeService.cryptomatorInstalled = true
       fakeService.cryptomatorRows = fixtureCmRows("damaged")
       fakeService.cryptomatorLabelsDamaged = true
       fakeService.cryptomatorLabelsError = "malformed JSON"
