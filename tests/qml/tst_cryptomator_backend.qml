@@ -88,7 +88,7 @@ Item {
       Quickshell.fileContents = files
 
       Quickshell.processHandler = function(argv, stdin, proc) {
-        if (argv[0] === "test" && argv[1] === "-x") {
+        if (argv[0] === "/usr/bin/test" && argv[1] === "-x") {
           return { exitCode: o.binaryPresent === false ? 1 : 0 }
         }
         if (argv[1] === "version") {
@@ -106,7 +106,7 @@ Item {
             })
           }
         }
-        if (argv[0] === "pkexec" && typeof o.onPriv === "function") {
+        if (argv[0] === "/usr/bin/pkexec" && typeof o.onPriv === "function") {
           return o.onPriv(argv, stdin, proc)
         }
         if (argv[0] === "/usr/bin/stat" && typeof o.onStat === "function") {
@@ -191,7 +191,7 @@ Item {
       // Open folder re-reads mountinfo and runs xdg-open on the exact mountpoint.
       compare(svc.openCryptomatorFolder("v1"), true)
       compare(launched.length, 1)
-      compare(launched[0], ["xdg-open", "/home/alex/.local/share/Cryptomator/mnt/Vault One"])
+      compare(launched[0], ["/usr/bin/xdg-open", "/home/alex/.local/share/Cryptomator/mnt/Vault One"])
 
       // Show in Cryptomator for attention and unknown vaults launches exact argv.
       compare(svc.showCryptomatorInApp("v2").ok, true)
@@ -274,7 +274,7 @@ Item {
       // Even if `test` itself cannot start, binaryFound stays false and nothing hangs.
       Quickshell.reset()
       SystemTray.reset()
-      Quickshell.missingPrograms = ["test"]
+      Quickshell.missingPrograms = ["/usr/bin/test"]
       Quickshell.fileContents = {}
       Quickshell.fileContents[settingsPath] = JSON.stringify({
         directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }]
@@ -470,10 +470,10 @@ Item {
 
       // Exactly ONE notification sent across both monitors, naming BOTH vaults!
       compare(Quickshell.detachedCalls.length, 1)
-      compare(Quickshell.detachedCalls[0][0], "omarchy-notification-send")
-      verify(Quickshell.detachedCalls[0][2].indexOf("oppa-busy") !== -1)
-      verify(Quickshell.detachedCalls[0][2].indexOf("CM-Busy") !== -1)
-      verify(Quickshell.detachedCalls[0][2].indexOf("CM-OK") === -1)
+      compare(Quickshell.detachedCalls[0].slice(0, 3), ["omarchy-notification-send", "-u", "critical"])
+      verify(Quickshell.detachedCalls[0][4].indexOf("oppa-busy") !== -1)
+      verify(Quickshell.detachedCalls[0][4].indexOf("CM-Busy") !== -1)
+      verify(Quickshell.detachedCalls[0][4].indexOf("CM-OK") === -1)
       assertNoForbiddenClicks()
     }
 
@@ -495,6 +495,33 @@ Item {
       svc.handleSessionLockedChanged(true)
       wait(90)
       compare(notes.length, 1)
+      compare(notes[0], "NoTrayVault")
+      compare(SystemTray.clickedEntries.length, 0)
+    }
+
+    // LOGIC-005 (security audit 2026-12-21): without a tray the rows come
+    // from the last mountinfo read. A vault unlocked in Cryptomator's own
+    // window since then must still be found, and reported, at lock.
+    function test_closeOnLockWithoutTraySeesVaultMountedSinceLastRead() {
+      var svc = makeEnv({
+        withCli: false,
+        settings: { directories: [{ id: "nl1", path: "/home/alex/nl", displayName: "NoTrayVault" }] },
+        mountInfo: "",
+        trayItems: [],
+        serviceSettings: { closeOnLock: true },
+        lockDelayMs: 40
+      })
+      var notes = []
+      svc.notificationRequested.connect(function() { notes.push(svc.takeLockNotice()) })
+      compare(svc.cryptomatorRows[0].state, "locked")
+      // Unlocked in Cryptomator's window; the plugin has not looked since.
+      var files = Quickshell.fileContents
+      files[mountPath] = mountLine("/home/alex/.local/share/Cryptomator/mnt/NoTrayVault")
+      Quickshell.fileContents = files
+      compare(svc.cryptomatorRows[0].state, "locked")
+
+      svc.handleSessionLockedChanged(true)
+      tryVerify(function() { return notes.length === 1 }, 1000, "the open vault was not reported")
       compare(notes[0], "NoTrayVault")
       compare(SystemTray.clickedEntries.length, 0)
     }
@@ -552,7 +579,7 @@ Item {
       Quickshell.fileContents = files
       var binProc = null
       Quickshell.processHandler = function(argv, stdin, proc) {
-        if (argv[0] === "test" && argv[1] === "-x") {
+        if (argv[0] === "/usr/bin/test" && argv[1] === "-x") {
           binProc = proc
           return { async: true }
         }

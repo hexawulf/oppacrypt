@@ -43,14 +43,14 @@ Item {
         Quickshell.fileErrors = errs
       }
       Quickshell.processHandler = function(argv, stdin) {
-        if (argv[0] === "test" && argv[1] === "-x") return { exitCode: 0 }
+        if (argv[0] === "/usr/bin/test" && argv[1] === "-x") return { exitCode: 0 }
         if (argv[0] === "/usr/bin/stat") {
           var p = argv[argv.length - 1]
           var sizes = o.statSizes || {}
           return { exitCode: 0, stdout: sizes[p] !== undefined ? String(sizes[p]) : "" }
         }
         if (argv[1] === "version") return { exitCode: 127, stdout: "" }
-        if (argv[0] === "sh" && argv[3] === "oppacrypt-save-cm-labels") {
+        if (argv[0] === "/usr/bin/sh" && argv[3] === "oppacrypt-save-cm-labels") {
           if (o.saveExit !== undefined && o.saveExit !== 0) return { exitCode: o.saveExit }
           // Persist into stub fileContents so reloads see the saved payload.
           // The payload travels on stdin since 1.3.0, never in argv.
@@ -121,7 +121,7 @@ Item {
 
       // Verify atomic mode-0600 save command was invoked with expected JSON payload.
       let saveCalls = Quickshell.startedProcesses.filter(function(p) {
-        return p.command[0] === "sh" && p.command[3] === "oppacrypt-save-cm-labels"
+        return p.command[0] === "/usr/bin/sh" && p.command[3] === "oppacrypt-save-cm-labels"
       })
       compare(saveCalls.length, 1)
       verify(saveCalls[0].command[2].indexOf("chmod 0600") !== -1)

@@ -243,7 +243,7 @@ Item {
       fn(text)
       return
     }
-    Quickshell.execDetached(["wl-copy", "--", String(text)])
+    Quickshell.execDetached([Model.WL_COPY_BIN, "--", String(text)])
   }
 
   function formatResultMessage(res) {
@@ -362,7 +362,7 @@ Item {
         horizontalPadding: Style.space(6)
         verticalPadding: Style.space(4)
         onClicked: {
-          Quickshell.execDetached(["xdg-open", Model.REPO_URL])
+          Quickshell.execDetached([Model.XDG_OPEN_BIN, Model.REPO_URL])
           root.closePanelRequested()
         }
       }

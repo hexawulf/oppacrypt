@@ -56,18 +56,21 @@ Panel {
 
   Connections {
     target: root.service
+    // Critical: Omarchy keeps the card until it is dismissed. A normal toast
+    // runs out behind the lock screen, and the user would never see that a
+    // vault stayed open.
     function onNotificationRequested() {
       var names = root.service.takeLockNotice()
       if (root.service.takeLockCheckFailed()) {
         Quickshell.execDetached([
-          "omarchy-notification-send",
+          "omarchy-notification-send", "-u", "critical",
           Model.neutralizeMarkup(strings.t("notify.lockFailedTitle")),
           Model.neutralizeMarkup(strings.t("notify.lockCheckFailed"))
         ])
       }
       if (names === "") return
       Quickshell.execDetached([
-        "omarchy-notification-send",
+        "omarchy-notification-send", "-u", "critical",
         Model.neutralizeMarkup(strings.t("notify.lockFailedTitle")),
         Model.neutralizeMarkup(strings.t("notify.lockFailedBody").arg(names))
       ])

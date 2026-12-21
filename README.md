@@ -109,7 +109,7 @@ Configured in `~/.config/omarchy/shell.json` under `hexawulf.oppacrypt`:
 
 | Setting | Type | Default | Description |
 |---|---|---|---|
-| `closeOnLock` | boolean | `false` | Close open Oppacrypt vaults and lock open Cryptomator vaults when the screen locks. Vaults that stay open (for example because a file is in use or Cryptomator's tray icon is off) trigger one combined notification. |
+| `closeOnLock` | boolean | `false` | Close open Oppacrypt vaults and lock open Cryptomator vaults when the screen locks. Vaults that stay open (for example because a file is in use or Cryptomator's tray icon is off) trigger one combined notification, which stays until you dismiss it. |
 | `openFolder` | boolean | `false` | Open an Oppacrypt vault's folder automatically after unlocking (Oppacrypt vaults only; Cryptomator has its own setting). Off by default because an open file manager keeps the vault busy and blocks closing. |
 | `matchBar` | boolean | `false` | Draw the padlock in the bar's own text color instead of teal. Useful on a transparent bar, where that color follows the wallpaper. |
 

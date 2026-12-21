@@ -47,7 +47,10 @@ Item {
           added = added.concat([[path, label, ro]])
           return { ok: true, errorKey: "" }
         }
+        property bool deferExists: false
+        property var pendingExists: null
         function checkPathExists(path, cb) {
+          if (deferExists) { pendingExists = function() { cb(existingPaths[path] === true) }; return }
           cb(existingPaths[path] === true)
         }
         function createVault(path, sizeArg, fsType, pw, addToList, label) {
@@ -174,6 +177,50 @@ Item {
       // Password fields MUST be cleared immediately on submit.
       compare(pw1.text, "")
       compare(pw2.text, "")
+    }
+  
+    // SECRETS-001 (security audit 2026-12-21): a path check that is still
+    // running when the user cancels, or the panel closes or locks, must not
+    // go on to create the vault with the captured password.
+    function fillCreate(view) {
+      findChild(view, "createPathInput").text = "/home/alex/vaults/new.vc"
+      findChild(view, "createSizeInput").text = "16"
+      findChild(view, "createPassword1").text = "canary-pass-123"
+      findChild(view, "createPassword2").text = "canary-pass-123"
+    }
+
+    function test_createAfterCancelDuringPathCheckDoesNothing() {
+      var svc = createTemporaryObject(fakeSvcComp, host, { deferExists: true })
+      var view = createTemporaryObject(contentComp, host, { service: svc })
+      view.openCreateMode()
+      wait(10)
+      fillCreate(view)
+      findChild(view, "createSubmitButton").clicked()
+      verify(svc.pendingExists !== null, "no path check started")
+      findChild(view, "createCancelButton").clicked()
+      svc.pendingExists()
+      compare(svc.created.length, 0, "the vault was created after Cancel")
+    }
+
+    function test_createAfterWipeDuringPathCheckDoesNothing() {
+      var svc = createTemporaryObject(fakeSvcComp, host, { deferExists: true })
+      var view = createTemporaryObject(contentComp, host, { service: svc })
+      view.openCreateMode()
+      wait(10)
+      fillCreate(view)
+      findChild(view, "createSubmitButton").clicked()
+      verify(svc.pendingExists !== null, "no path check started")
+      // Panel close and screen lock both wipe the panel back to the list.
+      svc.wipeRequested()
+      svc.pendingExists()
+      compare(svc.created.length, 0, "the vault was created after the wipe")
+      // A fresh submit still works.
+      view.openCreateMode()
+      wait(10)
+      fillCreate(view)
+      findChild(view, "createSubmitButton").clicked()
+      svc.pendingExists()
+      compare(svc.created.length, 1)
     }
   }
 }

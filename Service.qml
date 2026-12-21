@@ -25,7 +25,7 @@ Item {
   // Test-only harness overrides (never populated by settings or IPC).
   property string _cliBinaryOverride: ""
   property string _policyPathOverride: ""
-  property string _privLauncher: "pkexec"
+  property string _privLauncher: Model.PKEXEC_BIN
   property string _configPathOverride: ""
   property int _uidOverride: -1
   property bool _autoInit: true
@@ -128,7 +128,7 @@ Item {
   property bool _lockCmDone: true
   property var _lockOppacryptFailedNames: []
   property var _lockCmStillOpenNames: []
-  property var _existsCallback: null
+  property var _existsRun: null
 
   signal operationFinished(string action, int exitCode, string kind, bool focusPassword)
   // A vault could not be closed on lock, or nobody knows. There is one panel
@@ -180,6 +180,8 @@ Item {
 
   function clearTransientState() {
     _secret = ""
+    // A pending path check may hold a form's password in its callback.
+    _dropExistsRun()
     _pendingAddAfterCreate = false
     _pendingCreatePath = ""
     _pendingCreateLabel = ""
@@ -197,7 +199,7 @@ Item {
   function probeAndRefresh() {
     loadVaultsConfig()
     if (currentUid < 0 && _uidOverride < 0 && !uidProc.running) {
-      uidProc.command = ["id", "-u"]
+      uidProc.command = [Model.ID_BIN, "-u"]
       uidProc.launch()
     }
     probeEnvironment()
@@ -269,8 +271,8 @@ Item {
     var payload = Model.serializeVaultsJson(nextVaults)
     saveProc.payload = payload
     saveProc.command = [
-      "sh", "-c",
-      'umask 077 && mkdir -p "$1" && tmp="$(/usr/bin/mktemp "$1/.vaults.json.tmp.XXXXXX")" && cat > "$tmp" && chmod 0600 "$tmp" && mv -f "$tmp" "$2" || { if [ -n "$tmp" ]; then /usr/bin/rm -f "$tmp"; fi; exit 1; }',
+      Model.SH_BIN, "-c",
+      'umask 077 && /usr/bin/mkdir -p "$1" && tmp="$(/usr/bin/mktemp "$1/.vaults.json.tmp.XXXXXX")" && /usr/bin/cat > "$tmp" && /usr/bin/chmod 0600 "$tmp" && /usr/bin/mv -f "$tmp" "$2" || { if [ -n "$tmp" ]; then /usr/bin/rm -f "$tmp"; fi; exit 1; }',
       "oppacrypt-save",
       dir,
       configPath
@@ -314,19 +316,20 @@ Item {
     _statusDeferredWork()
   }
 
-  // Work that must happen when a status run ends, however it ended: run a
-  // refresh that was requested while one was in flight, or finish close-on-lock.
+  // Work that must happen when a status run ends, however it ended: finish
+  // close-on-lock, then run a refresh that was requested while one was in
+  // flight. Close-on-lock goes first: a refresh that is asked for again and
+  // again (or one that hangs each time) must never hold it back.
   function _statusDeferredWork() {
-    if (_refreshAgain) {
-      _refreshAgain = false
-      refreshStatus()
-      return
-    }
     // Close on lock with fresh knowledge, or with the last one if status failed.
     if (_lockClosePending && !busy) {
       _lockClosePending = false
       _lockCheckFailed = statusError !== ""
       closeAllOwnedVaults(true)
+    }
+    if (_refreshAgain) {
+      _refreshAgain = false
+      refreshStatus()
     }
   }
 
@@ -415,6 +418,10 @@ Item {
   }
 
   function closeVault(target) {
+    // Nobody can use the panel behind the lock screen, so a close request
+    // there comes over IPC. Refuse it: it would keep the service busy and hold
+    // back close-on-lock.
+    if (_sessionLocked) return false
     if (busy || privProc.running) {
       return rejectWhileBusy("close")
     }
@@ -438,6 +445,7 @@ Item {
 
   function closeAllOwnedVaults(forLock) {
     if (!forLock) {
+      if (_sessionLocked) return false
       if (busy || privProc.running) {
         return rejectWhileBusy("close-all")
       }
@@ -820,10 +828,39 @@ Item {
       if (typeof callback === "function") callback(false)
       return
     }
-    _existsCallback = callback
-    if (existsProc.running) existsProc.running = false
-    existsProc.command = ["test", "-e", path]
-    existsProc.launch()
+    _dropExistsRun()
+    // A process object per check: a stopped check still reports its exit
+    // later, and that report must not answer the next one.
+    _startExistsRun(existsComp.createObject(root, { callback: callback, command: [Model.TEST_BIN, "-e", path] }))
+  }
+
+  // Started only once the object is complete, so a run that ends at once can
+  // be destroyed at once.
+  function _startExistsRun(run) {
+    _existsRun = run
+    run.launch()
+  }
+
+  function _dropExistsRun() {
+    _disposeExistsRun(_existsRun)
+  }
+
+  // Its callback is never called, its process is stopped, and a late exit is
+  // ignored.
+  function _disposeExistsRun(run) {
+    if (!run) return
+    if (_existsRun === run) _existsRun = null
+    run.callback = null
+    run.done = true
+    if (run.running) run.running = false
+    run.destroy()
+  }
+
+  function _existsFinished(run, exitCode) {
+    if (run.done) return
+    var cb = run.callback
+    _disposeExistsRun(run)
+    if (typeof cb === "function") cb(exitCode === 0)
   }
 
   function openFolderFor(mountpoint) {
@@ -836,7 +873,7 @@ Item {
       }
     }
     if (!allowed) return false
-    Quickshell.execDetached(["xdg-open", mountpoint])
+    Quickshell.execDetached([Model.XDG_OPEN_BIN, mountpoint])
     return true
   }
 
@@ -858,8 +895,12 @@ Item {
         _lockCmStillOpenNames = []
         let oppActive = cliFound && !setupInfo.needed
         _lockOppacryptDone = !oppActive
+        // Without a working CLI nothing can be closed. Say so when a vault
+        // may be open: the CLI is installed, or one was seen open earlier.
+        if (!oppActive && (cliFound || openVaults.length > 0)) _lockCheckFailed = true
         let cmRes = cmBackend.lockAllOpen(true)
         _lockCmDone = !cmRes.waiting
+        if (!oppActive) _maybeEmitLockNotice()
         if (oppActive) {
           // Ask first what is open. While an operation runs, its end asks again.
           _lockClosePending = true
@@ -895,9 +936,10 @@ Item {
   // Runs ONLY while panelOpen is true; 0 timers while idle/closed.
   Timer {
     id: panelRefreshTimer
+    objectName: "panelRefreshTimer"
     interval: 3000
     repeat: true
-    running: root.panelOpen && root.probed && !root.needsSetup && !root.busy
+    running: root.panelOpen && root.probed && !root.needsSetup && !root.busy && !root._sessionLocked
     onTriggered: root.refreshStatus()
   }
 
@@ -1181,12 +1223,14 @@ Item {
     }
   }
 
-  Job {
-    id: existsProc
-    onExited: function(exitCode) {
-      var cb = root._existsCallback
-      root._existsCallback = null
-      if (typeof cb === "function") cb(exitCode === 0)
+  Component {
+    id: existsComp
+    Job {
+      id: existsRun
+      property var callback: null
+      property bool done: false
+      onFailedToStart: root._existsFinished(existsRun, 127)
+      onExited: function(exitCode) { root._existsFinished(existsRun, exitCode) }
     }
   }
 

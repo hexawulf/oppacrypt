@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release gate runs this same workflow, so a release passes exactly
+  # the checks a pull request does.
+  workflow_call:
 
 permissions:
   contents: read
@@ -75,6 +78,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
+          # No dependency cache: nothing to cache, and a cache restored into a
+          # tag build could be poisoned from another workflow run.
+          package-manager-cache: false
       - name: Install Qt6 QML test runtime
         run: |
           sudo apt-get update
@@ -125,5 +131,10 @@ jobs:
       - name: Audit workflows with actionlint and zizmor
         run: |
           set -euo pipefail
-          docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.7 -color
-          docker run --rm -v "$PWD:/repo:ro" -w /repo ghcr.io/zizmorcore/zizmor:1.5.2 --offline .github/workflows
+          # Pinned by digest: a tag can be moved. Dependabot does not track
+          # images in run steps; bump both together by hand.
+          docker run --rm -v "$PWD:/repo:ro" -w /repo \
+            rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+          docker run --rm -v "$PWD:/repo:ro" -w /repo \
+            ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516 \
+            --offline .github/workflows

@@ -179,7 +179,7 @@ test('parseStatusJson validates schema, bounds and hostile fields', () => {
 test('argv builders enforce polkit argv1 contract and validate inputs', () => {
   const openArgv = Model.buildOpenArgv('/home/alex/vaults/keys.vc', '', false);
   assert.deepEqual(openArgv, [
-    'pkexec', '/usr/local/bin/oppacrypt-cli', 'open',
+    '/usr/bin/pkexec', '/usr/local/bin/oppacrypt-cli', 'open',
     '--password-fd', '0', '--name', 'keys', '/home/alex/vaults/keys.vc'
   ]);
   const openRoArgv = Model.buildOpenArgv('/home/alex/vaults/keys.vc', 'custom', true);
@@ -188,14 +188,14 @@ test('argv builders enforce polkit argv1 contract and validate inputs', () => {
   assert.throws(() => Model.buildOpenArgv('rel.vc', 'keys', false));
   assert.throws(() => Model.buildOpenArgv('/home/alex/.vc', '', false));
 
-  assert.deepEqual(Model.buildCloseArgv('keys'), ['pkexec', '/usr/local/bin/oppacrypt-cli', 'close', 'keys']);
-  assert.deepEqual(Model.buildCloseArgv('/home/alex/keys.vc'), ['pkexec', '/usr/local/bin/oppacrypt-cli', 'close', '/home/alex/keys.vc']);
+  assert.deepEqual(Model.buildCloseArgv('keys'), ['/usr/bin/pkexec', '/usr/local/bin/oppacrypt-cli', 'close', 'keys']);
+  assert.deepEqual(Model.buildCloseArgv('/home/alex/keys.vc'), ['/usr/bin/pkexec', '/usr/local/bin/oppacrypt-cli', 'close', '/home/alex/keys.vc']);
   assert.throws(() => Model.buildCloseArgv(''));
   assert.throws(() => Model.buildCloseArgv('../escape'));
 
   assert.deepEqual(
     Model.buildCreateArgv('/home/alex/new.vc', '256M', 'exfat'),
-    ['pkexec', '/usr/local/bin/oppacrypt-cli', 'create', '--password-fd', '0', '--size', '256M', '--fs', 'exfat', '/home/alex/new.vc']
+    ['/usr/bin/pkexec', '/usr/local/bin/oppacrypt-cli', 'create', '--password-fd', '0', '--size', '256M', '--fs', 'exfat', '/home/alex/new.vc']
   );
   assert.throws(() => Model.buildCreateArgv('rel.vc', '256M', 'exfat'));
   assert.throws(() => Model.buildCreateArgv('/home/alex/new.vc', '256M', 'ntfs'));

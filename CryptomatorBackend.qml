@@ -201,7 +201,7 @@ Item {
       return
     }
     if (binCheckProc.running) return
-    binCheckProc.command = ["test", "-x", _effectiveBinary]
+    binCheckProc.command = [Cryptomator.TEST_BIN, "-x", _effectiveBinary]
     binCheckProc.launch()
   }
 
@@ -456,7 +456,7 @@ Item {
       var mp = Cryptomator.expectedMountPoint(freshVault, _effectiveHome)
       if (mp === "" || !Array.isArray(currentMounts)) return
       if (currentMounts.indexOf(mp) !== -1) {
-        _launchDetached(["xdg-open", mp])
+        _launchDetached([Cryptomator.XDG_OPEN_BIN, mp])
       }
     })
     return true
@@ -483,7 +483,10 @@ Item {
         if (res.ok) attempted += 1
       }
     }
-    if (forLock === true && hadOpen) {
+    // Without a usable tray the rows come from the last mountinfo read, which
+    // can be old: a vault unlocked in Cryptomator's own window since then is
+    // not in it. The post-lock check re-reads mountinfo, so run it anyway.
+    if (forLock === true && (hadOpen || !trayUsable)) {
       _lockWatch = watch
       lockCheckPending = true
       lockCheckTimer.restart()
@@ -554,8 +557,8 @@ Item {
     // in the process list). mktemp gives an unpredictable name in the target
     // folder; the temp file is removed again if any step fails.
     saveLabelsProc.command = [
-      "sh", "-c",
-      'umask 077 && mkdir -p "$1" && tmp="$(/usr/bin/mktemp "$1/.cryptomator.json.tmp.XXXXXX")" && cat > "$tmp" && chmod 0600 "$tmp" && mv -f "$tmp" "$2" || { if [ -n "$tmp" ]; then /usr/bin/rm -f "$tmp"; fi; exit 1; }',
+      Cryptomator.SH_BIN, "-c",
+      'umask 077 && /usr/bin/mkdir -p "$1" && tmp="$(/usr/bin/mktemp "$1/.cryptomator.json.tmp.XXXXXX")" && /usr/bin/cat > "$tmp" && /usr/bin/chmod 0600 "$tmp" && /usr/bin/mv -f "$tmp" "$2" || { if [ -n "$tmp" ]; then /usr/bin/rm -f "$tmp"; fi; exit 1; }',
       "oppacrypt-save-cm-labels",
       dir,
       _effectiveLabelsPath

@@ -187,7 +187,7 @@ Item {
       Quickshell.detachedCalls = []
       repo.clicked()
       compare(Quickshell.detachedCalls.length, 1)
-      compare(Quickshell.detachedCalls[0].join(" "), "xdg-open https://github.com/hexawulf/oppacrypt")
+      compare(Quickshell.detachedCalls[0].join(" "), "/usr/bin/xdg-open https://github.com/hexawulf/oppacrypt")
       compare(closedCount, 1)
       closedCount = 0
 

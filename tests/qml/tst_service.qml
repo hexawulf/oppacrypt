@@ -174,7 +174,7 @@ TestCase {
       // Password MUST be on stdin, NEVER in argv, and _secret MUST be cleared immediately.
       compare(seenStdin, "super-secret-pw\n")
       verify(seenArgv.join(" ").indexOf("super-secret-pw") === -1)
-      compare(seenArgv[0], "pkexec")
+      compare(seenArgv[0], "/usr/bin/pkexec")
       compare(seenArgv[1], "/usr/local/bin/oppacrypt-cli")
       compare(seenArgv[2], "open")
       compare(svc._secret, "")
@@ -245,7 +245,7 @@ TestCase {
           hungProc = proc
           return { async: true } // never exits on its own
         }
-        if (argv[0] === "pkexec") { closed.push(argv[argv.length - 1]); return { exitCode: 0 } }
+        if (argv[0] === "/usr/bin/pkexec") { closed.push(argv[argv.length - 1]); return { exitCode: 0 } }
         return { exitCode: 0, stdout: "" }
       }
     })
@@ -326,7 +326,8 @@ TestCase {
     compare(svc.vaultsFileDamaged, true)
     compare(svc.vaultsFileError, "file exceeds 64 KiB limit")
     verify(statArgv !== null, "no size probe ran before the load")
-    compare(statArgv, ["/usr/bin/stat", "-c", "%s", configPath])
+    // -L: a symlinked vaults.json is measured by its target (INJECTION-001).
+    compare(statArgv, ["/usr/bin/stat", "-L", "-c", "%s", configPath])
     verify(Quickshell.fileLoads.indexOf(configPath) === -1, "the oversized file was read in full")
     compare(svc.saveVaultsConfig([]), false)
 
