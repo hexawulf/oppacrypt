@@ -6,7 +6,7 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.3.0] - 2026-12-21
+## [1.3.0] - 2026-12-22
 
 ### Added
 - The Cryptomator section now appears as soon as the Cryptomator app is
@@ -23,6 +23,32 @@ and [Semantic Versioning](https://semver.org/).
   field through the system file picker. The file picker uses the desktop's
   file chooser portal; without a portal the Browse… and Open vault… buttons
   are hidden.
+
+### Security
+- Reading `vaults.json`, `cryptomator.json` and Cryptomator's `settings.json`
+  is now bounded by the read itself (GHSA-qj8r-xrhw-x4p7). The 1.2.1 size check
+  ran before the read, so a file that grew after the check, or whose size could
+  not be checked, was still read in full. Now each read opens the file once,
+  reads only a regular file, stops one byte over the size limit and ends after
+  5 seconds. A file that cannot be read safely is reported as unreadable and
+  never overwritten.
+- Closing vaults on screen lock can no longer be held back: not by a status
+  check that hangs while the panel is open, not by close requests sent to the
+  panel while the screen is locked, and not by Cryptomator running without its
+  tray icon. When the tool is installed but not set up, the lock sends the
+  "could not check" warning instead of doing nothing.
+- The warning that a vault stayed open after the screen locked now stays until
+  it is dismissed, so it is still there after unlocking.
+- A password typed into the Create form is no longer used when the form is
+  cancelled, closed or the screen locks while the path is still being checked.
+- Password fields can no longer be selected or copied, also while the password
+  is shown, so a password does not reach the clipboard or the primary selection.
+- Every helper, `pkexec` included, is started by its full path under `/usr/bin`
+  instead of being looked up in `PATH`.
+- Vault and Cryptomator names such as `constructor` or `__proto__` are handled
+  as plain names, and very long runs of `/` in paths no longer slow the panel
+  down.
+- Releases run the full CI first and are made only from tags on `main`.
 
 ## [1.2.1] - 2026-12-21
 
