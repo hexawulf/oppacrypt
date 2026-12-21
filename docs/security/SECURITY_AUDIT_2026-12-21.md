@@ -127,7 +127,7 @@ Timer { id: panelRefreshTimer; interval: 3000; repeat: true
 
 **Fix.** The pending lock close now runs before a repeated refresh, and the panel's refresh timer stops while the session is locked. Regression test: `tests/qml/tst_lock_hardening.qml`.
 
-**Status:** Fixed in `86897cf`
+**Status:** Fixed in `86897cf` (test hook `36fc976`)
 
 ### [LOW] SECRETS-001 — Create-form password survives Cancel, panel close and screen lock in a pending path-check callback, and the create still runs
 - **Location:** `components/CreateForm.qml:63-108`, `components/CreateForm.qml:110-116`, `components/CreateForm.qml:364-372`, `Service.qml:181-186`, `Service.qml:818-827`, `Service.qml:1184-1191`, `Service.qml:658-690`, `components/CreateForm.qml:63-116`, `Service.qml:849-874`
@@ -327,7 +327,7 @@ function probe(path, callback) {
 
 **Fix.** Each path check and size probe runs in a process object of its own; a replaced run is stopped, its callback dropped and its late exit ignored. Regression tests: `tests/qml/tst_probes.qml`.
 
-**Status:** Fixed in `efe81e9`, `587394b`
+**Status:** Fixed in `efe81e9`, `587394b`, `36fc976` (Qt 6.4 follow-up)
 
 ### [LOW] LOGIC-005 — Cryptomator close-on-lock decides from a stale mount list; a vault unlocked outside the plugin stays open without notification
 - **Location:** `CryptomatorBackend.qml:468-493`, `CryptomatorBackend.qml:171-181`, `lib/Cryptomator.js:445-446`, `Service.qml:861-862`
@@ -430,7 +430,7 @@ Qt qquicktextinput.cpp (6.10 branch), mouseReleaseEvent: `if (isMouse && QGuiApp
 
 **Fix.** Password fields (components/Field.qml) turn off mouse selection, ignore Copy, Cut and Select All, and drop any other selection, also while revealed. Regression test: `tests/qml/tst_password_field.qml`.
 
-**Status:** Fixed in `6501b83`
+**Status:** Fixed in `6501b83`, `36fc976`, `225b999` (Qt 6.4 follow-ups)
 
 ### [LOW] CICD-001 — Workflow audit runs actionlint and zizmor from mutable Docker tags with old versions, so the required check gives weaker assurance than the local scan
 - **Location:** `.github/workflows/ci.yml:125-129`
