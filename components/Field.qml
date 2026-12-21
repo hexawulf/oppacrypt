@@ -12,9 +12,16 @@ TextField {
   placeholderTextColor: Qt.rgba(foreground.r, foreground.g, foreground.b, 0.7)
   selectByMouse: !field.password
 
+  // Copy (Ctrl+C, Ctrl+Insert, Copy key), Cut (Ctrl+X, Shift+Delete, Cut key)
+  // and Select All (Ctrl+A).
   function _blocked(event) {
-    return field.password && (event.matches(StandardKey.Copy) || event.matches(StandardKey.Cut)
-      || event.matches(StandardKey.SelectAll))
+    if (!field.password) return false
+    var ctrl = (event.modifiers & Qt.ControlModifier) !== 0
+    var shift = (event.modifiers & Qt.ShiftModifier) !== 0
+    var k = event.key
+    return (ctrl && (k === Qt.Key_C || k === Qt.Key_X || k === Qt.Key_A || k === Qt.Key_Insert))
+      || (shift && k === Qt.Key_Delete)
+      || k === Qt.Key_Copy || k === Qt.Key_Cut
   }
   Keys.onShortcutOverride: function(event) { if (field._blocked(event)) event.accepted = true }
   Keys.onPressed: function(event) { if (field._blocked(event)) event.accepted = true }

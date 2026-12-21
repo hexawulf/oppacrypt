@@ -54,6 +54,10 @@ Item {
       keySequence(StandardKey.Copy)
       keySequence(StandardKey.Cut)
       compare(pw.text, "canary-pass-123", "Cut removed the text")
+      keyClick(Qt.Key_A, Qt.ControlModifier)
+      compare(pw.selectedText, "")
+      keyClick(Qt.Key_Delete, Qt.ShiftModifier)
+      compare(pw.text, "canary-pass-123", "Shift+Delete cut the text")
     }
 
     function test_maskedFieldStillTakesTyping() {
