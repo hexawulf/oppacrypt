@@ -337,6 +337,64 @@ Item {
       svc.busy = false
     }
 
+    // AUDIT: the Cryptomator section also shows under the setup card (CLI
+    // missing), so its shortcuts must work there too.
+    function test_cmShortcutsWorkUnderSetupCard() {
+      var purposes = []
+      var svc = makeService({ override: function(purpose, config) {
+        purposes.push(purpose)
+        return { hold: true }
+      } })
+      svc._portalAvailableOverride = 1
+      Quickshell.processHandler = function(argv) { return { exitCode: 127, stdout: "" } }
+      svc.probeEnvironment()
+      var view = makeView(svc)
+      compare(view.needsSetup, true, "CLI missing: setup card")
+      compare(view.cmInstalled, true)
+      compare(findChild(view, "cryptomatorSection").visible, true, "section shows under the setup card")
+      view.handleListKey("o")
+      compare(purposes.length, 1, "o must request the picker under the setup card")
+      compare(purposes[0], "cryptomator")
+      svc._pickerResolve("")
+      var before = Quickshell.detachedCalls.length
+      view.handleListKey("N")
+      compare(Quickshell.detachedCalls.length, before + 1, "N must launch Cryptomator under the setup card")
+    }
+
+    function portalProbeCount() {
+      var n = 0
+      for (var i = 0; i < Quickshell.startedProcesses.length; i++) {
+        var c = Quickshell.startedProcesses[i].command
+        if (c[0] === "/usr/bin/busctl" && c.indexOf("get-property") !== -1) n++
+      }
+      return n
+    }
+
+    // AUDIT: the portal can come up after the shell (login race). A failed
+    // start probe must not hide Browse for the whole session: opening the
+    // panel probes again, but only while the portal is unknown or missing.
+    function test_portalProbedAgainOnPanelOpenWhileMissing() {
+      var svc = makeService({})
+      var portalUp = false
+      var base = Quickshell.processHandler
+      Quickshell.processHandler = function(argv, stdin, proc) {
+        if (argv[0] === "/usr/bin/busctl") {
+          return portalUp ? { exitCode: 0, stdout: "u 4\n" } : { exitCode: 1, stdout: "" }
+        }
+        return base(argv, stdin, proc)
+      }
+      svc.probePortalFileChooser()
+      compare(svc.pickerAvailable, false, "portal not up at shell start")
+      compare(portalProbeCount(), 1)
+      portalUp = true
+      svc.panelOpen = true
+      compare(portalProbeCount(), 2, "panel open probes again while missing")
+      compare(svc.pickerAvailable, true, "Browse appears once the portal is up")
+      svc.panelOpen = false
+      svc.panelOpen = true
+      compare(portalProbeCount(), 2, "no probe once the portal is known")
+    }
+
     // REVIEW D2a: screen lock while a pick is in flight must cancel the pick,
     // otherwise pickerOpen stays true and every panel stays yielded forever.
     function test_lockCancelsPendingPick() {
