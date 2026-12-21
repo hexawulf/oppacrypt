@@ -268,19 +268,20 @@ Item {
     _statusDeferredWork()
   }
 
-  // Work that must happen when a status run ends, however it ended: run a
-  // refresh that was requested while one was in flight, or finish close-on-lock.
+  // Work that must happen when a status run ends, however it ended: finish
+  // close-on-lock, then run a refresh that was requested while one was in
+  // flight. Close-on-lock goes first: a refresh that is asked for again and
+  // again (or one that hangs each time) must never hold it back.
   function _statusDeferredWork() {
-    if (_refreshAgain) {
-      _refreshAgain = false
-      refreshStatus()
-      return
-    }
     // Close on lock with fresh knowledge, or with the last one if status failed.
     if (_lockClosePending && !busy) {
       _lockClosePending = false
       _lockCheckFailed = statusError !== ""
       closeAllOwnedVaults(true)
+    }
+    if (_refreshAgain) {
+      _refreshAgain = false
+      refreshStatus()
     }
   }
 
@@ -369,6 +370,10 @@ Item {
   }
 
   function closeVault(target) {
+    // Nobody can use the panel behind the lock screen, so a close request
+    // there comes over IPC. Refuse it: it would keep the service busy and hold
+    // back close-on-lock.
+    if (_sessionLocked) return false
     if (busy || privProc.running) {
       return rejectWhileBusy("close")
     }
@@ -392,6 +397,7 @@ Item {
 
   function closeAllOwnedVaults(forLock) {
     if (!forLock) {
+      if (_sessionLocked) return false
       if (busy || privProc.running) {
         return rejectWhileBusy("close-all")
       }
@@ -615,8 +621,12 @@ Item {
         _lockCmStillOpenNames = []
         let oppActive = cliFound && !setupInfo.needed
         _lockOppacryptDone = !oppActive
+        // Without a working CLI nothing can be closed. Say so when a vault
+        // may be open: the CLI is installed, or one was seen open earlier.
+        if (!oppActive && (cliFound || openVaults.length > 0)) _lockCheckFailed = true
         let cmRes = cmBackend.lockAllOpen(true)
         _lockCmDone = !cmRes.waiting
+        if (!oppActive) _maybeEmitLockNotice()
         if (oppActive) {
           // Ask first what is open. While an operation runs, its end asks again.
           _lockClosePending = true
@@ -654,7 +664,7 @@ Item {
     id: panelRefreshTimer
     interval: 3000
     repeat: true
-    running: root.panelOpen && root.probed && !root.needsSetup && !root.busy
+    running: root.panelOpen && root.probed && !root.needsSetup && !root.busy && !root._sessionLocked
     onTriggered: root.refreshStatus()
   }
 
