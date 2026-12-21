@@ -6,6 +6,30 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-21
+
+### Added
+- The Cryptomator section now appears as soon as the Cryptomator app is
+  installed, even before it lists any vault. With no vaults yet it shows a
+  hint and two buttons: **Open vault…** picks an existing `.cryptomator`
+  vault in the system file picker and opens it in Cryptomator, and
+  **New vault…** opens Cryptomator so a new vault can be created there.
+  Both close the panel so Cryptomator's window gets the keyboard.
+- Without Cryptomator installed, the empty panel shows one caption line
+  explaining that Cryptomator vaults also show up here once the app is
+  installed.
+- The Add and Create forms have a **Browse…** button that fills the path
+  field through the system file picker. The file picker uses the desktop's
+  file chooser portal; without a portal the Browse… and Open vault… buttons
+  are hidden.
+
+### Fixed
+- A status check that hangs is stopped after 10 seconds and shows an error
+  instead of blocking the panel; closing vaults on screen lock still works.
+- Oversized or damaged configuration files are rejected with a clear error
+  instead of being read into memory, and label changes are saved through a
+  temporary file so a crash cannot leave a half-written file.
+
 ## [1.2.0] - 2026-12-20
 
 The first version that works on a real Omarchy desktop. It needs `oppacrypt-cli`
