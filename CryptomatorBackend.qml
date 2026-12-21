@@ -464,7 +464,10 @@ Item {
         if (res.ok) attempted += 1
       }
     }
-    if (forLock === true && hadOpen) {
+    // Without a usable tray the rows come from the last mountinfo read, which
+    // can be old: a vault unlocked in Cryptomator's own window since then is
+    // not in it. The post-lock check re-reads mountinfo, so run it anyway.
+    if (forLock === true && (hadOpen || !trayUsable)) {
       _lockWatch = watch
       lockCheckPending = true
       lockCheckTimer.restart()

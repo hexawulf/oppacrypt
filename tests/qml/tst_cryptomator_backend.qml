@@ -499,6 +499,33 @@ Item {
       compare(SystemTray.clickedEntries.length, 0)
     }
 
+    // LOGIC-005 (security audit 2026-12-21): without a tray the rows come
+    // from the last mountinfo read. A vault unlocked in Cryptomator's own
+    // window since then must still be found, and reported, at lock.
+    function test_closeOnLockWithoutTraySeesVaultMountedSinceLastRead() {
+      var svc = makeEnv({
+        withCli: false,
+        settings: { directories: [{ id: "nl1", path: "/home/alex/nl", displayName: "NoTrayVault" }] },
+        mountInfo: "",
+        trayItems: [],
+        serviceSettings: { closeOnLock: true },
+        lockDelayMs: 40
+      })
+      var notes = []
+      svc.notificationRequested.connect(function() { notes.push(svc.takeLockNotice()) })
+      compare(svc.cryptomatorRows[0].state, "locked")
+      // Unlocked in Cryptomator's window; the plugin has not looked since.
+      var files = Quickshell.fileContents
+      files[mountPath] = mountLine("/home/alex/.local/share/Cryptomator/mnt/NoTrayVault")
+      Quickshell.fileContents = files
+      compare(svc.cryptomatorRows[0].state, "locked")
+
+      svc.handleSessionLockedChanged(true)
+      tryVerify(function() { return notes.length === 1 }, 1000, "the open vault was not reported")
+      compare(notes[0], "NoTrayVault")
+      compare(SystemTray.clickedEntries.length, 0)
+    }
+
     function test_unlockBeforeFiveSecondsCancelsCheck() {
       var item = SystemTray.makeTrayItem("org.cryptomator.Cryptomator", standardMenu([
         { text: "* StayOpen", children: ["Lock", "Reveal"] }
