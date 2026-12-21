@@ -98,7 +98,7 @@ Item {
   property bool _lockCmDone: true
   property var _lockOppacryptFailedNames: []
   property var _lockCmStillOpenNames: []
-  property var _existsCallback: null
+  property var _existsRun: null
 
   signal operationFinished(string action, int exitCode, string kind, bool focusPassword)
   // A vault could not be closed on lock, or nobody knows. There is one panel
@@ -587,10 +587,31 @@ Item {
       if (typeof callback === "function") callback(false)
       return
     }
-    _existsCallback = callback
-    if (existsProc.running) existsProc.running = false
-    existsProc.command = ["test", "-e", path]
-    existsProc.launch()
+    _dropExistsRun()
+    // A process object per check: a stopped check still reports its exit
+    // later, and that report must not answer the next one.
+    var run = existsComp.createObject(root, { callback: callback, command: ["test", "-e", path] })
+    _existsRun = run
+    run.launch()
+  }
+
+  function _dropExistsRun() {
+    var run = _existsRun
+    _existsRun = null
+    if (!run) return
+    run.callback = null
+    run.done = true
+    run.destroy()
+  }
+
+  function _existsFinished(run, exitCode) {
+    if (run.done) return
+    var cb = run.callback
+    run.callback = null
+    run.done = true
+    if (_existsRun === run) _existsRun = null
+    run.destroy()
+    if (typeof cb === "function") cb(exitCode === 0)
   }
 
   function openFolderFor(mountpoint) {
@@ -882,12 +903,14 @@ Item {
     }
   }
 
-  Job {
-    id: existsProc
-    onExited: function(exitCode) {
-      var cb = root._existsCallback
-      root._existsCallback = null
-      if (typeof cb === "function") cb(exitCode === 0)
+  Component {
+    id: existsComp
+    Job {
+      id: existsRun
+      property var callback: null
+      property bool done: false
+      onFailedToStart: root._existsFinished(existsRun, 127)
+      onExited: function(exitCode) { root._existsFinished(existsRun, exitCode) }
     }
   }
 

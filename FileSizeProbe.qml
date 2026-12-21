@@ -8,38 +8,59 @@ import Quickshell.Io
 // -1 when the size is unknown (missing file, unreadable, stat failed) — in
 // that case the caller loads the FileView and lets its own error handling
 // report what is wrong, exactly as before. One probe in flight per instance;
-// a new probe replaces the pending callback. No timers: the process runs only
-// while a probe is in flight.
+// a new probe replaces the pending one, whose callback is then never called.
+// Each probe runs in a process object of its own: a stopped process still
+// reports its exit later, and that report must not reach the next caller.
+// No timers: a process exists only while a probe is in flight.
 Item {
   id: root
   visible: false
 
-  property var _callback: null
+  property var _current: null
 
   function probe(path, callback) {
-    _callback = callback
-    if (statProc.running) statProc.running = false
-    statProc.command = ["/usr/bin/stat", "-c", "%s", path]
-    statProc.launch()
+    _drop(_current)
+    var run = runComp.createObject(root, {
+      callback: callback,
+      command: ["/usr/bin/stat", "-c", "%s", path]
+    })
+    _current = run
+    run.launch()
   }
 
-  function _finish(exitCode) {
-    var cb = _callback
-    _callback = null
+  // Forget a run: its callback is never called, and its late exit, if one
+  // comes, is ignored. Destroying it also stops the process.
+  function _drop(run) {
+    if (!run) return
+    if (_current === run) _current = null
+    run.callback = null
+    run.done = true
+    run.destroy()
+  }
+
+  function _finish(run, exitCode, outText) {
+    if (run.done) return
+    var cb = run.callback
+    _drop(run)
     if (typeof cb !== "function") return
     var size = -1
     var n = NaN
     if (exitCode === 0) {
-      n = parseInt(String(statOut.text || "").trim(), 10)
+      n = parseInt(String(outText || "").trim(), 10)
       if (isFinite(n) && n >= 0) size = n
     }
     cb(size)
   }
 
-  Job {
-    id: statProc
-    stdout: StdioCollector { id: statOut; waitForEnd: true }
-    onFailedToStart: root._finish(-1)
-    onExited: function(exitCode) { root._finish(exitCode) }
+  Component {
+    id: runComp
+    Job {
+      id: run
+      property var callback: null
+      property bool done: false
+      stdout: StdioCollector { id: runOut; waitForEnd: true }
+      onFailedToStart: root._finish(run, -1, "")
+      onExited: function(exitCode) { root._finish(run, exitCode, String(runOut.text || "")) }
+    }
   }
 }
