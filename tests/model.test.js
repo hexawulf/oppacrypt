@@ -179,7 +179,7 @@ test('parseStatusJson validates schema, bounds and hostile fields', () => {
 test('argv builders enforce polkit argv1 contract and validate inputs', () => {
   const openArgv = Model.buildOpenArgv('/home/alex/vaults/keys.vc', '', false);
   assert.deepEqual(openArgv, [
-    'pkexec', '/usr/local/bin/oppacrypt-cli', 'open',
+    '/usr/bin/pkexec', '/usr/local/bin/oppacrypt-cli', 'open',
     '--password-fd', '0', '--name', 'keys', '/home/alex/vaults/keys.vc'
   ]);
   const openRoArgv = Model.buildOpenArgv('/home/alex/vaults/keys.vc', 'custom', true);
@@ -188,14 +188,14 @@ test('argv builders enforce polkit argv1 contract and validate inputs', () => {
   assert.throws(() => Model.buildOpenArgv('rel.vc', 'keys', false));
   assert.throws(() => Model.buildOpenArgv('/home/alex/.vc', '', false));
 
-  assert.deepEqual(Model.buildCloseArgv('keys'), ['pkexec', '/usr/local/bin/oppacrypt-cli', 'close', 'keys']);
-  assert.deepEqual(Model.buildCloseArgv('/home/alex/keys.vc'), ['pkexec', '/usr/local/bin/oppacrypt-cli', 'close', '/home/alex/keys.vc']);
+  assert.deepEqual(Model.buildCloseArgv('keys'), ['/usr/bin/pkexec', '/usr/local/bin/oppacrypt-cli', 'close', 'keys']);
+  assert.deepEqual(Model.buildCloseArgv('/home/alex/keys.vc'), ['/usr/bin/pkexec', '/usr/local/bin/oppacrypt-cli', 'close', '/home/alex/keys.vc']);
   assert.throws(() => Model.buildCloseArgv(''));
   assert.throws(() => Model.buildCloseArgv('../escape'));
 
   assert.deepEqual(
     Model.buildCreateArgv('/home/alex/new.vc', '256M', 'exfat'),
-    ['pkexec', '/usr/local/bin/oppacrypt-cli', 'create', '--password-fd', '0', '--size', '256M', '--fs', 'exfat', '/home/alex/new.vc']
+    ['/usr/bin/pkexec', '/usr/local/bin/oppacrypt-cli', 'create', '--password-fd', '0', '--size', '256M', '--fs', 'exfat', '/home/alex/new.vc']
   );
   assert.throws(() => Model.buildCreateArgv('rel.vc', '256M', 'exfat'));
   assert.throws(() => Model.buildCreateArgv('/home/alex/new.vc', '256M', 'ntfs'));
@@ -374,4 +374,104 @@ test('validateAddForm, parseSizeInput, validateCreateForm and configPathForEnv',
   assert.equal(Model.configPathForEnv('/home/alex/.xdg/', '/home/alex'), '/home/alex/.xdg/oppacrypt/vaults.json');
   assert.equal(Model.configPathForEnv('', '/home/alex/'), '/home/alex/.config/oppacrypt/vaults.json');
   assert.equal(Model.configPathForEnv('', ''), '');
+});
+
+test('fileUrlToPath converts file URLs and rejects hostile input', () => {
+  // Happy paths.
+  assert.deepEqual(Model.fileUrlToPath('file:///home/alex/vaults/keys.vc'),
+    { ok: true, path: '/home/alex/vaults/keys.vc', errorKey: '' });
+  assert.deepEqual(Model.fileUrlToPath('file://localhost/home/alex/a.vc'),
+    { ok: true, path: '/home/alex/a.vc', errorKey: '' });
+  assert.deepEqual(Model.fileUrlToPath('FILE:///home/alex/b.vc'),
+    { ok: true, path: '/home/alex/b.vc', errorKey: '' });
+  assert.deepEqual(Model.fileUrlToPath('file:///home/alex/my%20vault.vc'),
+    { ok: true, path: '/home/alex/my vault.vc', errorKey: '' });
+  assert.deepEqual(Model.fileUrlToPath('file:///home/alex/%C3%A4%20x.vc'),
+    { ok: true, path: '/home/alex/ä x.vc', errorKey: '' });
+  assert.deepEqual(Model.fileUrlToPath('  file:///home/alex/c.vc  '),
+    { ok: true, path: '/home/alex/c.vc', errorKey: '' });
+
+  // Wrong scheme, wrong host, relative, not a URL at all.
+  for (const bad of [
+    'http://example.com/x.vc', 'https:///x.vc', 'ftp://host/x.vc',
+    'file://evil.example/x.vc', 'file://localhost:80/x.vc', 'file://user@/x.vc',
+    '/home/alex/x.vc', 'relative.vc', 'file:/home/x.vc', 'file://', 'file:///',
+    '',
+  ]) {
+    const r = Model.fileUrlToPath(bad);
+    assert.equal(r.ok, false, bad);
+    assert.equal(r.errorKey, 'picker.error.invalid', bad);
+    assert.equal(r.path, '', bad);
+  }
+
+  // Malformed percent escapes are errors, never a crash.
+  for (const bad of [
+    'file:///home/x%zz.vc', 'file:///home/x%2.vc', 'file:///home/x%.vc',
+    'file:///home/x%', 'file:///home/%E0%A4%A.vc', 'file:///home/%C3.vc',
+  ]) {
+    const r = Model.fileUrlToPath(bad);
+    assert.equal(r.ok, false, bad);
+    assert.equal(r.errorKey, 'picker.error.invalid', bad);
+  }
+
+  // Control characters (NUL, newline, tab, DEL, C1) and bidi controls.
+  for (const bad of [
+    'file:///home/x%00.vc', 'file:///home/x%0A.vc', 'file:///home/x%0D.vc',
+    'file:///home/x%09.vc', 'file:///home/x%1F.vc', 'file:///home/x%7F.vc',
+    'file:///home/x%C2%80.vc', 'file:///home/%E2%80%AE.vc',
+    'file:///home/%E2%81%A6.vc', 'file:///home/%E2%81%A9.vc', 'file:///home/%D8%9C.vc',
+  ]) {
+    const r = Model.fileUrlToPath(bad);
+    assert.equal(r.ok, false, bad);
+    assert.equal(r.errorKey, 'picker.error.invalid', bad);
+  }
+
+  // Over-long paths (limit is MAX_PATH_BYTES).
+  assert.equal(Model.fileUrlToPath('file:///' + 'a'.repeat(5000)).ok, false);
+  assert.equal(Model.fileUrlToPath('file:///' + 'a'.repeat(4000)).ok, true);
+
+  // Document portal paths: root under pkexec cannot read those.
+  for (const bad of [
+    'file:///run/user/1000/doc/abc123/vault.vc',
+    'file:///run/user/0/doc/vault.vc',
+    'file:///run/flatpak/doc/abc123/vault.vc',
+  ]) {
+    const r = Model.fileUrlToPath(bad);
+    assert.equal(r.ok, false, bad);
+    assert.equal(r.errorKey, 'picker.error.documentPortal', bad);
+  }
+  // Similar but legitimate paths must not be rejected.
+  assert.equal(Model.fileUrlToPath('file:///run/user/1000/documents/v.vc').ok, true);
+  assert.equal(Model.fileUrlToPath('file:///home/alex/run/user/1000/doc/v.vc').ok, true);
+
+  // Non-strings never crash.
+  for (const bad of [null, undefined, 42, {}, []]) {
+    assert.equal(Model.fileUrlToPath(bad).ok, false);
+  }
+});
+
+test('isCryptomatorVaultPath accepts only absolute local .cryptomator paths', () => {
+  // Happy paths.
+  assert.equal(Model.isCryptomatorVaultPath('/home/alex/vaults/personal.cryptomator'), true);
+  assert.equal(Model.isCryptomatorVaultPath('/home/alex/.local/share/Cryptomator/vaults/Work.cryptomator'), true);
+  // Wrong suffix (A3).
+  assert.equal(Model.isCryptomatorVaultPath('/home/alex/vaults/keys.vc'), false);
+  assert.equal(Model.isCryptomatorVaultPath('/home/alex/vaults/personal.cryptomator/'), false);
+  assert.equal(Model.isCryptomatorVaultPath('/home/alex/vaults/personal'), false);
+  // Relative paths (A3).
+  assert.equal(Model.isCryptomatorVaultPath('vaults/personal.cryptomator'), false);
+  assert.equal(Model.isCryptomatorVaultPath('personal.cryptomator'), false);
+  assert.equal(Model.isCryptomatorVaultPath(''), false);
+  // URLs are not paths (A3): the picker converts first, this is a backstop.
+  assert.equal(Model.isCryptomatorVaultPath('file:///home/alex/v.cryptomator'), false);
+  assert.equal(Model.isCryptomatorVaultPath('https://example.com/v.cryptomator'), false);
+  // Document-portal FUSE paths (A3): root under pkexec cannot read them.
+  assert.equal(Model.isCryptomatorVaultPath('/run/user/1000/doc/abc/v.cryptomator'), false);
+  assert.equal(Model.isCryptomatorVaultPath('/run/flatpak/doc/abc/v.cryptomator'), false);
+  // Control characters and non-strings never crash (A3).
+  assert.equal(Model.isCryptomatorVaultPath('/home/alex/v\u0000.cryptomator'), false);
+  assert.equal(Model.isCryptomatorVaultPath('/home/alex/v\n.cryptomator'), false);
+  for (const bad of [null, undefined, 42, {}, []]) {
+    assert.equal(Model.isCryptomatorVaultPath(bad), false);
+  }
 });

@@ -42,6 +42,10 @@ Item {
   readonly property var oppaRows: (!root.needsSetup && service && service.rows) ? service.rows : []
   readonly property var cmRows: (service && service.cryptomatorRows) ? service.cryptomatorRows : []
   readonly property bool hasCryptomator: cmRows.length > 0
+  // W1: Cryptomator onboarding states. cmInstalled comes from the backend's
+  // binary probe; cmSettingsReason is "" when settings are fine or missing.
+  readonly property bool cmInstalled: !!(service && service.cryptomatorInstalled === true)
+  readonly property string cmSettingsReason: (service && typeof service.cryptomatorSettingsReason === "string") ? service.cryptomatorSettingsReason : ""
   readonly property int totalRows: oppaRows.length + cmRows.length
   readonly property bool hasOwnedOpen: {
     for (let i = 0; i < rows.length; i++) {
@@ -58,10 +62,33 @@ Item {
   readonly property bool hasAnyClosableOpen: (!root.needsSetup && hasOwnedOpen) || hasCmLockableOpen
   readonly property bool isBusy: !!(service && service.busy)
   readonly property bool needsSetup: !!(service && service.needsSetup)
+  // The footer (switch and key hints) shows when either kind of vault can be used.
+  readonly property bool footerVisible: (!needsSetup || hasCryptomator) && mode === "list" && !isBusy
+  readonly property bool closeOnLockOn: !!(service && service.closeOnLockShown === true)
+  readonly property bool closeOnLockSaving: !!(service && service.closeOnLockSaving === true)
+
+  function toggleCloseOnLock() {
+    if (!root.footerVisible || root.closeOnLockSaving) return
+    if (!root.service || typeof root.service.setCloseOnLock !== "function") return
+    root.service.setCloseOnLock(!root.closeOnLockOn)
+  }
 
   Commons.Translations {
     id: tr
     directory: Qt.resolvedUrl("../i18n")
+  }
+
+  // Asks the service-owned picker for a path. The translated filter labels are
+  // pushed here because the service runs without qs.Commons.
+  function pickFile(purpose, startPath) {
+    if (!root.service || typeof root.service.pickFile !== "function") return
+    root.service.pickerTexts = {
+      "vaults": tr.t("picker.filter.vaults"),
+      "vault": tr.t("picker.filter.vault"),
+      "all": tr.t("picker.filter.all"),
+      "cryptomator": tr.t("picker.filter.cryptomator")
+    }
+    root.service.pickFile(purpose, startPath)
   }
 
   function clampSelection() {
@@ -151,6 +178,23 @@ Item {
     }
   }
 
+  // W1: Open vault… result. Invalid picks launch nothing and surface an
+  // error through the service result banner; a valid pick launches
+  // Cryptomator and closes the panel so its window gets the keyboard.
+  function cryptomatorPickFinished(path, errorKey) {
+    if (!service || typeof service.cryptomatorPickFinished !== "function") return
+    let ok = service.cryptomatorPickFinished(path, errorKey)
+    if (ok) root.closePanelRequested()
+  }
+
+  // W1: New vault… launches Cryptomator with no argument and closes the
+  // panel; creating happens in Cryptomator's own window.
+  function newCryptomatorVault() {
+    if (isBusy || !service || typeof service.newCryptomatorVault !== "function") return
+    let ok = service.newCryptomatorVault()
+    if (ok) root.closePanelRequested()
+  }
+
   function lockCryptomatorRow(row) {
     if (!row || isBusy || !service || typeof service.lockCryptomator !== "function") return
     if (typeof service.clearLastResult === "function") service.clearLastResult()
@@ -209,7 +253,7 @@ Item {
       fn(text)
       return
     }
-    Quickshell.execDetached(["wl-copy", "--", String(text)])
+    Quickshell.execDetached([Model.WL_COPY_BIN, "--", String(text)])
   }
 
   function formatResultMessage(res) {
@@ -234,6 +278,12 @@ Item {
     }
     // Panel closed or screen locked. The content outlives both.
     function onWipeRequested() { root.resetToList() }
+    // System file picker result (W2). Cancel is an empty path and error.
+    function onFilePicked(purpose, path, errorKey) {
+      if (purpose === "add" && root.mode === "add") addForm.applyPickedPath(path, errorKey)
+      else if (purpose === "create" && root.mode === "create") createForm.applyPickedPath(path, errorKey)
+      else if (purpose === "cryptomator" && root.mode === "list") root.cryptomatorPickFinished(path, errorKey)
+    }
   }
 
   PanelKeyCatcher {
@@ -245,12 +295,22 @@ Item {
     }
     onActivateRequested: root.activateSelected()
     onCloseRequested: root.handleEscape()
-    onTextKey: function(text, modifiers) {
-      if (root.mode !== "list" || root.isBusy) return
-      if (!root.needsSetup && text === "a") root.openAddMode()
-      else if (!root.needsSetup && text === "n") root.openCreateMode()
-      else if (text === "r" && (!root.needsSetup || root.hasCryptomator) && root.service) root.service.probeAndRefresh()
-    }
+    onTextKey: function(text, modifiers) { root.handleListKey(text) }
+  }
+
+  // List-mode keyboard nav: the selection cursor covers rows; the buttons are
+  // reached by letter shortcuts (PanelKeyCatcher swallows Tab in list mode,
+  // so Tab never reaches them). "o" = Open vault…, "N" = New vault….
+  function handleListKey(text) {
+    if (root.mode !== "list" || root.isBusy) return
+    if (!root.needsSetup && text === "a") root.openAddMode()
+    else if (!root.needsSetup && text === "n") root.openCreateMode()
+    else if (text === "r" && (!root.needsSetup || root.hasCryptomator) && root.service) root.service.probeAndRefresh()
+    // The Cryptomator section also shows under the setup card, so its
+    // shortcuts do not depend on the Oppacrypt CLI being set up.
+    else if (root.cmInstalled && text === "o" && root.service && root.service.pickerAvailable) root.pickFile("cryptomator", "")
+    else if (root.cmInstalled && text === "N") root.newCryptomatorVault()
+    else if (text === "c") root.toggleCloseOnLock()
   }
 
   ColumnLayout {
@@ -313,7 +373,7 @@ Item {
         horizontalPadding: Style.space(6)
         verticalPadding: Style.space(4)
         onClicked: {
-          Quickshell.execDetached(["xdg-open", Model.REPO_URL])
+          Quickshell.execDetached([Model.XDG_OPEN_BIN, Model.REPO_URL])
           root.closePanelRequested()
         }
       }
@@ -555,6 +615,7 @@ Item {
       strings: tr
       onSubmitted: root.resetToList()
       onCancelled: root.resetToList()
+      onBrowseRequested: function(startPath) { root.pickFile("add", startPath) }
     }
 
     CreateForm {
@@ -565,6 +626,7 @@ Item {
       service: root.service
       strings: tr
       onCancelled: root.resetToList()
+      onBrowseRequested: function(startPath) { root.pickFile("create", startPath) }
     }
 
     // 3b. Cryptomator custom label form (§2.3).
@@ -613,6 +675,19 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         text: tr.t("empty.body")
         font.pixelSize: Style.font.body
+        wrapMode: Text.WordWrap
+        opacity: 0.85
+      }
+
+      // W1/A5: one caption line when Cryptomator is not installed, only in
+      // this empty state (no Oppacrypt vaults). No install command, no link.
+      PlainText {
+        objectName: "emptyCryptomatorTip"
+        visible: !root.cmInstalled
+        Layout.fillWidth: true
+        horizontalAlignment: Text.AlignHCenter
+        text: tr.t("cryptomator.notInstalledTip")
+        font.pixelSize: Style.font.caption
         wrapMode: Text.WordWrap
         opacity: 0.85
       }
@@ -731,11 +806,14 @@ Item {
       }
     }
 
-    // 6. Cryptomator section (shown below Oppacrypt rows or below SetupCard;
-    // completely absent when no Cryptomator vaults are present, D5).
+    // 6. Cryptomator section (W1): shown whenever the Cryptomator app is
+    // installed. With vaults: the unchanged rows plus one compact button
+    // row at the end. Without vaults: one line (empty hint or a sanitized
+    // warning reason) plus the same two buttons. Absent only when
+    // Cryptomator is not installed (the empty state carries a tip instead).
     ColumnLayout {
       objectName: "cryptomatorSection"
-      visible: !root.isBusy && root.mode === "list" && root.hasCryptomator
+      visible: !root.isBusy && root.mode === "list" && root.cmInstalled
       Layout.fillWidth: true
       spacing: Style.space(6)
 
@@ -747,6 +825,28 @@ Item {
         objectName: "cryptomatorSectionHeader"
         Layout.fillWidth: true
         text: tr.t("cryptomator.section")
+      }
+
+      // W1: settings exist but are unreadable -> sanitized warning reason.
+      PlainText {
+        objectName: "cryptomatorSettingsWarning"
+        visible: root.cmRows.length === 0 && root.cmSettingsReason !== ""
+        Layout.fillWidth: true
+        text: Model.sanitizeText(root.cmSettingsReason)
+        font.pixelSize: Style.font.caption
+        color: Commons.Color.urgent
+        wrapMode: Text.WordWrap
+      }
+
+      // W1: installed, no vaults yet (or no settings file yet).
+      PlainText {
+        objectName: "cryptomatorEmptyHint"
+        visible: root.cmRows.length === 0 && root.cmSettingsReason === ""
+        Layout.fillWidth: true
+        text: tr.t("cryptomator.empty")
+        font.pixelSize: Style.font.caption
+        opacity: 0.85
+        wrapMode: Text.WordWrap
       }
 
       Repeater {
@@ -770,15 +870,77 @@ Item {
           onMenuToggled: root.menuRowIndex = (root.menuRowIndex === flatIndex ? -1 : flatIndex)
         }
       }
+
+      // W1: the same two buttons in one compact row at the end of the
+      // section, in every installed state. Open vault… needs the system
+      // picker (A8: hidden while no FileChooser portal exists); New vault…
+      // launches Cryptomator directly. Both are disabled while busy.
+      RowLayout {
+        objectName: "cryptomatorActions"
+        Layout.fillWidth: true
+        spacing: Style.space(8)
+
+        Button {
+          objectName: "cmOpenVaultButton"
+          visible: !!(root.service && root.service.pickerAvailable)
+          text: Model.neutralizeMarkup(tr.t("cryptomator.openVault"))
+          bordered: true
+          focusable: true
+          enabled: !root.isBusy
+          fontSize: Style.font.caption
+          horizontalPadding: Style.space(8)
+          verticalPadding: Style.space(4)
+          onClicked: root.pickFile("cryptomator", "")
+        }
+
+        Button {
+          objectName: "cmNewVaultButton"
+          text: Model.neutralizeMarkup(tr.t("cryptomator.newVault"))
+          bordered: true
+          focusable: true
+          enabled: !root.isBusy
+          fontSize: Style.font.caption
+          horizontalPadding: Style.space(8)
+          verticalPadding: Style.space(4)
+          onClicked: root.newCryptomatorVault()
+        }
+
+        Item { Layout.fillWidth: true }
+      }
     }
 
     PanelSeparator {
-      visible: (!root.needsSetup || root.hasCryptomator) && root.mode === "list" && !root.isBusy
+      visible: root.footerVisible
       Layout.fillWidth: true
     }
 
+    // Close-on-lock switch ("c"). Saved by Omarchy in shell.json.
+    RowLayout {
+      objectName: "closeOnLockRow"
+      visible: root.footerVisible
+      Layout.fillWidth: true
+      spacing: Style.space(8)
+
+      PlainText {
+        objectName: "closeOnLockLabel"
+        Layout.fillWidth: true
+        text: tr.t("settings.closeOnLock")
+        font.pixelSize: Style.font.caption
+        wrapMode: Text.WordWrap
+
+        TapHandler { onTapped: root.toggleCloseOnLock() }
+      }
+
+      ToggleSwitch {
+        objectName: "closeOnLockSwitch"
+        checked: root.closeOnLockOn
+        busy: root.closeOnLockSaving
+        onToggled: root.toggleCloseOnLock()
+      }
+    }
+
     PlainText {
-      visible: (!root.needsSetup || root.hasCryptomator) && root.mode === "list" && !root.isBusy
+      visible: root.footerVisible
       Layout.fillWidth: true
       text: tr.t("footer.keys")
       font.pixelSize: Style.font.caption

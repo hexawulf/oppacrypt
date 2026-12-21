@@ -18,8 +18,23 @@ ColumnLayout {
 
   signal submitted()
   signal cancelled()
+  // The Browse… button asks the service-owned picker for a path.
+  signal browseRequested(string startPath)
 
   spacing: Style.space(8)
+
+  // Result of a picker run: fill the path field and focus it, or show the
+  // error. Cancel (empty path, empty error) changes nothing.
+  function applyPickedPath(path, errorKey) {
+    if (errorKey !== "") {
+      errorMessage = root.strings.t(errorKey)
+      return
+    }
+    if (path === "") return
+    errorMessage = ""
+    pathField.text = path
+    pathField.forceActiveFocus()
+  }
 
   function resetAndFocus() {
     pathField.text = ""
@@ -67,14 +82,32 @@ ColumnLayout {
     opacity: 0.85
   }
 
-  Field {
-    id: pathField
-    objectName: "addPathInput"
+  RowLayout {
     Layout.fillWidth: true
-    placeholderText: root.strings.t("add.pathPlaceholder")
-    Keys.onReturnPressed: root.submitNow()
-    Keys.onEnterPressed: root.submitNow()
-    Keys.onEscapePressed: root.cancelled()
+    spacing: Style.space(6)
+
+    Field {
+      id: pathField
+      objectName: "addPathInput"
+      Layout.fillWidth: true
+      placeholderText: root.strings.t("add.pathPlaceholder")
+      Keys.onReturnPressed: root.submitNow()
+      Keys.onEnterPressed: root.submitNow()
+      Keys.onEscapePressed: root.cancelled()
+    }
+
+    Button {
+      objectName: "addBrowseButton"
+      // A8: hidden when no FileChooser portal exists (the dialog would hang).
+      visible: !!(root.service && root.service.pickerAvailable)
+      text: Model.neutralizeMarkup(root.strings.t("panel.browse"))
+      bordered: true
+      focusable: true
+      fontSize: Style.font.caption
+      horizontalPadding: Style.space(8)
+      verticalPadding: Style.space(4)
+      onClicked: root.browseRequested(pathField.text)
+    }
   }
 
   PlainText {

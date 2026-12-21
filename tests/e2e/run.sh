@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Author: 0xWulf (dev@0xwulf.dev)
 # Description: Run real Quickshell Service E2E against oppacrypt-cli 0.6.2 + canary scan.
-# Date modified: 2026-12-20
+# Date modified: 2026-12-22
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,6 +23,8 @@ ln -s "$PLUGIN_ROOT/Service.qml" "$CFG/Service.qml"
 ln -s "$PLUGIN_ROOT/CryptomatorBackend.qml" "$CFG/CryptomatorBackend.qml"
 ln -s "$PLUGIN_ROOT/Job.qml" "$CFG/Job.qml"
 ln -s "$PLUGIN_ROOT/FileSizeProbe.qml" "$CFG/FileSizeProbe.qml"
+ln -s "$PLUGIN_ROOT/BoundedFileReader.qml" "$CFG/BoundedFileReader.qml"
+ln -s "$PLUGIN_ROOT/FilePicker.qml" "$CFG/FilePicker.qml"
 ln -s "$PLUGIN_ROOT/lib" "$CFG/lib"
 cp "$SCRIPT_DIR/e2e_harness.qml" "$CFG/shell.qml"
 

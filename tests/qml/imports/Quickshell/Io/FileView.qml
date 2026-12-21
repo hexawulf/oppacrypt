@@ -7,6 +7,7 @@ Item {
 
   property string path: ""
   property bool watchChanges: false
+  property bool preload: true
   property string _content: ""
 
   signal loaded()
@@ -30,7 +31,8 @@ Item {
     }
   }
 
-  onPathChanged: reload()
+  // Like the real FileView: with preload false, setting the path reads nothing.
+  onPathChanged: if (preload) reload()
 
   Connections {
     target: Quickshell

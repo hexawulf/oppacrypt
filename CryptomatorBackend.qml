@@ -201,7 +201,7 @@ Item {
       return
     }
     if (binCheckProc.running) return
-    binCheckProc.command = ["test", "-x", _effectiveBinary]
+    binCheckProc.command = [Cryptomator.TEST_BIN, "-x", _effectiveBinary]
     binCheckProc.launch()
   }
 
@@ -212,34 +212,30 @@ Item {
       recomputeRows()
       return
     }
-    // Probe the size first: a file over the limit is never read in full.
-    primarySettingsProbe.probe(_effectivePrimarySettings, function(size) {
-      if (size > Cryptomator.MAX_SETTINGS_BYTES) {
-        root._settingsTooBig()
-        return
-      }
-      fallbackSettingsView.path = ""
-      primarySettingsView.path = ""
-      primarySettingsView.path = root._effectivePrimarySettings
-    })
+    // The two FileViews below only watch for changes; every read is bounded
+    // (BoundedFileReader), so parseSettingsJson sees at most one byte over
+    // the limit and reports a file that is too big.
+    fallbackSettingsView.path = ""
+    primarySettingsView.path = _effectivePrimarySettings
+    _readSettings(true)
   }
 
-  function _settingsTooBig() {
-    settingsVaults = []
-    settingsReason = Cryptomator.ERR_SETTINGS_TOO_BIG
-    recomputeRows()
-  }
-
-  // Watched reload, size-probed like the initial load.
-  function _reloadWatchedSettings(view, probe) {
-    var path = view.path
+  function _readSettings(primary) {
+    var path = primary ? _effectivePrimarySettings : _effectiveFallbackSettings
     if (path === "") return
-    probe.probe(path, function(size) {
-      if (size > Cryptomator.MAX_SETTINGS_BYTES) {
-        root._settingsTooBig()
+    settingsReader.read(path, Cryptomator.MAX_SETTINGS_BYTES, function(result) {
+      if (result.status === "ok") {
+        root._applySettingsText(result.text)
         return
       }
-      view.reload()
+      if (primary && result.status === "missing" && root._effectiveFallbackSettings !== "") {
+        fallbackSettingsView.path = root._effectiveFallbackSettings
+        root._readSettings(false)
+        return
+      }
+      root.settingsVaults = []
+      root.settingsReason = result.status === "missing" ? "" : "unreadable settings"
+      root.recomputeRows()
     })
   }
 
@@ -268,17 +264,20 @@ Item {
       recomputeRows()
       return
     }
-    labelsProbe.probe(_effectiveLabelsPath, function(size) {
-      if (size > Cryptomator.MAX_LABELS_BYTES) {
-        root._labelsLoaded = true
-        root.labelsMap = {}
-        root.labelsFileDamaged = true
-        root.labelsFileError = Cryptomator.ERR_LABELS_TOO_BIG
-        root.recomputeRows()
+    // Bounded read: parseLabelsJson sees at most one byte over the limit.
+    labelsReader.read(_effectiveLabelsPath, Cryptomator.MAX_LABELS_BYTES, function(result) {
+      if (result.status === "ok") {
+        root._applyLabelsText(result.text)
         return
       }
-      labelsFileView.path = ""
-      labelsFileView.path = root._effectiveLabelsPath
+      // A missing file is normal. Any other failure means labels we cannot
+      // see, and saving would destroy them.
+      var missing = result.status === "missing"
+      root._labelsLoaded = missing
+      root.labelsMap = {}
+      root.labelsFileDamaged = !missing
+      root.labelsFileError = missing ? "" : "unreadable"
+      root.recomputeRows()
     })
   }
 
@@ -424,6 +423,25 @@ Item {
     return { ok: true, messageKey: "" }
   }
 
+  // W1: launch Cryptomator with a vault path picked through the system
+  // picker (Open vault…). argv only, detached, through the existing
+  // launcher hook. The plugin never claims success: Cryptomator decides
+  // what the path means (an unknown vault is added, a known one is
+  // unlocked or revealed).
+  function openVaultPath(path) {
+    if (!binaryFound) return { ok: false, messageKey: "cryptomator.binaryMissing" }
+    _launchDetached([_effectiveBinary, String(path)])
+    return { ok: true, messageKey: "" }
+  }
+
+  // W1: launch Cryptomator with no argument (New vault…); its main window
+  // is where vaults are created.
+  function openNewVault() {
+    if (!binaryFound) return { ok: false, messageKey: "cryptomator.binaryMissing" }
+    _launchDetached([_effectiveBinary])
+    return { ok: true, messageKey: "" }
+  }
+
   // Re-read mountinfo before opening the folder; launch xdg-open only if the
   // vault's own expected mountpoint is currently mounted as fuse.fuse-nio-adapter.
   function openFolder(vaultId) {
@@ -437,7 +455,7 @@ Item {
       var mp = Cryptomator.expectedMountPoint(freshVault, _effectiveHome)
       if (mp === "" || !Array.isArray(currentMounts)) return
       if (currentMounts.indexOf(mp) !== -1) {
-        _launchDetached(["xdg-open", mp])
+        _launchDetached([Cryptomator.XDG_OPEN_BIN, mp])
       }
     })
     return true
@@ -464,7 +482,10 @@ Item {
         if (res.ok) attempted += 1
       }
     }
-    if (forLock === true && hadOpen) {
+    // Without a usable tray the rows come from the last mountinfo read, which
+    // can be old: a vault unlocked in Cryptomator's own window since then is
+    // not in it. The post-lock check re-reads mountinfo, so run it anyway.
+    if (forLock === true && (hadOpen || !trayUsable)) {
       _lockWatch = watch
       lockCheckPending = true
       lockCheckTimer.restart()
@@ -535,8 +556,8 @@ Item {
     // in the process list). mktemp gives an unpredictable name in the target
     // folder; the temp file is removed again if any step fails.
     saveLabelsProc.command = [
-      "sh", "-c",
-      'umask 077 && mkdir -p "$1" && tmp="$(/usr/bin/mktemp "$1/.cryptomator.json.tmp.XXXXXX")" && cat > "$tmp" && chmod 0600 "$tmp" && mv -f "$tmp" "$2" || { if [ -n "$tmp" ]; then /usr/bin/rm -f "$tmp"; fi; exit 1; }',
+      Cryptomator.SH_BIN, "-c",
+      'umask 077 && /usr/bin/mkdir -p "$1" && tmp="$(/usr/bin/mktemp "$1/.cryptomator.json.tmp.XXXXXX")" && /usr/bin/cat > "$tmp" && /usr/bin/chmod 0600 "$tmp" && /usr/bin/mv -f "$tmp" "$2" || { if [ -n "$tmp" ]; then /usr/bin/rm -f "$tmp"; fi; exit 1; }',
       "oppacrypt-save-cm-labels",
       dir,
       _effectiveLabelsPath
@@ -626,42 +647,22 @@ Item {
     }
   }
 
+  // Watchers only: preload false, and text() is never called, so these never
+  // read the file (checked on Quickshell 0.3.2 with inotify).
   FileView {
     id: primarySettingsView
     path: ""
+    preload: false
     watchChanges: true
-    onFileChanged: root._reloadWatchedSettings(primarySettingsView, primarySettingsProbe)
-    onLoaded: root._applySettingsText(text())
-    onLoadFailed: function(error) {
-      if (error === FileViewError.FileNotFound && root._effectiveFallbackSettings !== "") {
-        // Probe the fallback before reading it, like the primary file.
-        fallbackSettingsProbe.probe(root._effectiveFallbackSettings, function(size) {
-          if (size > Cryptomator.MAX_SETTINGS_BYTES) {
-            root._settingsTooBig()
-            return
-          }
-          fallbackSettingsView.path = ""
-          fallbackSettingsView.path = root._effectiveFallbackSettings
-        })
-      } else {
-        root.settingsVaults = []
-        root.settingsReason = error === FileViewError.FileNotFound ? "" : "unreadable settings"
-        root.recomputeRows()
-      }
-    }
+    onFileChanged: root._readSettings(true)
   }
 
   FileView {
     id: fallbackSettingsView
     path: ""
+    preload: false
     watchChanges: true
-    onFileChanged: root._reloadWatchedSettings(fallbackSettingsView, fallbackSettingsProbe)
-    onLoaded: root._applySettingsText(text())
-    onLoadFailed: function(error) {
-      root.settingsVaults = []
-      root.settingsReason = error === FileViewError.FileNotFound ? "" : "unreadable settings"
-      root.recomputeRows()
-    }
+    onFileChanged: root._readSettings(false)
   }
 
   FileView {
@@ -680,22 +681,7 @@ Item {
     }
   }
 
-  FileView {
-    id: labelsFileView
-    path: ""
-    watchChanges: false
-    onLoaded: root._applyLabelsText(text())
-    onLoadFailed: function(error) {
-      var missing = error === FileViewError.FileNotFound
-      root._labelsLoaded = missing
-      root.labelsMap = {}
-      root.labelsFileDamaged = !missing
-      root.labelsFileError = missing ? "" : "unreadable"
-      root.recomputeRows()
-    }
-  }
 
-  FileSizeProbe { id: primarySettingsProbe }
-  FileSizeProbe { id: fallbackSettingsProbe }
-  FileSizeProbe { id: labelsProbe }
+  BoundedFileReader { id: settingsReader; objectName: "settingsReader" }
+  BoundedFileReader { id: labelsReader; objectName: "labelsReader" }
 }

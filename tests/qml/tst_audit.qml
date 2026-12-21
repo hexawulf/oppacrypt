@@ -39,8 +39,8 @@ Item {
           if (ctx.status) return ctx.status
           return { exitCode: 0, stdout: JSON.stringify({ schema: 1, version: "0.6.2", open: ctx.open || [], vaults: [] }) }
         }
-        if (argv[0] === "pkexec") return ctx.priv ? ctx.priv(argv, proc) : { exitCode: 0 }
-        if (argv[0] === "test") return { exitCode: 1 }
+        if (argv[0] === "/usr/bin/pkexec") return ctx.priv ? ctx.priv(argv, proc) : { exitCode: 0 }
+        if (argv[0] === "/usr/bin/test") return { exitCode: 1 }
         return ctx.other ? ctx.other(argv) : { exitCode: 0 }
       }
       return createTemporaryObject(serviceComp, tc, {
@@ -59,7 +59,7 @@ Item {
 
     function test_missingPkexecDoesNotLockTheUi() {
       var svc = makeService({})
-      Quickshell.missingPrograms = ["pkexec"]
+      Quickshell.missingPrograms = ["/usr/bin/pkexec"]
       svc.panelOpen = true
       svc.openVault("/home/alex/keys.vc", "keys", "pw", false)
       compare(svc.busy, false)
@@ -276,8 +276,9 @@ Item {
       for (var i = 0; i < 2; i++) panels[i].bar.sessionLocked = true
       compare(closed, ["a"])
       compare(Quickshell.detachedCalls.length, 1)
-      compare(Quickshell.detachedCalls[0][0], "omarchy-notification-send")
-      verify(Quickshell.detachedCalls[0][2].indexOf("a") !== -1)
+      // LOGGING-001: critical, so the card waits behind the lock screen.
+      compare(Quickshell.detachedCalls[0].slice(0, 3), ["omarchy-notification-send", "-u", "critical"])
+      verify(Quickshell.detachedCalls[0][4].indexOf("a") !== -1)
     }
 
     function test_secondMonitorDoesNotCloseTheFirstPanel() {

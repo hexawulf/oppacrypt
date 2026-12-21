@@ -12,36 +12,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  ci:
+    name: CI (lint, tests, workflow audit)
+    # A job-level call is resolved by GitHub from the tagged commit, not from
+    # a runner's workspace. The "$/" form zizmor suggests is not understood
+    # by actionlint 1.7.12 yet; switch when it is.
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+
   gate:
-    name: Gate (lint, tests, version match, tarball)
+    name: Gate (on main, version match, tarball)
+    needs: ci
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-      - name: Install tools and Qt6 QML test runtime
+      - name: Verify the tagged commit is on main
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            jq shellcheck \
-            qt6-declarative-dev-tools \
-            qml6-module-qtqml \
-            qml6-module-qtqml-models \
-            qml6-module-qtqml-workerscript \
-            qml6-module-qtquick \
-            qml6-module-qtquick-controls \
-            qml6-module-qtquick-layouts \
-            qml6-module-qtquick-templates \
-            qml6-module-qtquick-window \
-            qml6-module-qttest \
-            qml6-module-qt-labs-folderlistmodel \
-            qt6-qpa-plugins \
-            libgl1 \
-            libegl1
+          set -euo pipefail
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main || {
+            echo "tag ${GITHUB_REF_NAME} (${GITHUB_SHA}) is not on main"; exit 1; }
       - name: Verify tag matches manifest.json version and CHANGELOG
         run: |
           set -euo pipefail
@@ -52,15 +46,8 @@ jobs:
             index($0, heading) == 1 { found = 1; next }
             found && /^## / { exit }
             found { print }
-          ' CHANGELOG.md > /tmp/release-notes.md
-          test -s /tmp/release-notes.md
-      - name: Shellcheck and tests
-        env:
-          REQUIRE_COVERAGE: "1"
-        run: |
-          shellcheck tests/run assets/build.sh tests/e2e/*.sh tests/look/run.sh
-          ./tests/run
-          python3 tests/look/contrast-check.py
+          ' CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+          test -s "$RUNNER_TEMP/release-notes.md"
       - name: Build release archive and verify checksum
         run: |
           set -euo pipefail

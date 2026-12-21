@@ -25,7 +25,7 @@ Item {
   // Test-only harness overrides (never populated by settings or IPC).
   property string _cliBinaryOverride: ""
   property string _policyPathOverride: ""
-  property string _privLauncher: "pkexec"
+  property string _privLauncher: Model.PKEXEC_BIN
   property string _configPathOverride: ""
   property int _uidOverride: -1
   property bool _autoInit: true
@@ -51,6 +51,8 @@ Item {
   // Cryptomator backend (reads settings, observes tray menu, reads mountinfo on demand).
   readonly property alias cryptomator: cmBackend
   readonly property bool cryptomatorPresent: cmBackend.present
+  readonly property bool cryptomatorInstalled: cmBackend.binaryFound
+  readonly property string cryptomatorSettingsReason: cmBackend.settingsReason
   readonly property var cryptomatorRows: cmBackend.rows
   readonly property bool cryptomatorTrayUsable: cmBackend.trayUsable
   readonly property bool cryptomatorLabelsDamaged: cmBackend.labelsFileDamaged
@@ -79,6 +81,34 @@ Item {
   property bool refreshing: false
   property bool _statusReported: false
 
+  // System file picker (one, owned by the service so it survives panel close
+  // and is shared by every monitor). pickerOpen drives Panel.yielding.
+  // pickerTexts holds the translated filter labels, pushed by the panel
+  // (the service runs without qs.Commons, e.g. in the idle harness).
+  property bool pickerOpen: false
+  property bool _pickerBusy: false
+  property string _pickerPurpose: ""
+  property var pickerTexts: ({})
+  // Test-only harness override: function(purpose, config) -> undefined
+  // (cancel), { url } (result), or { hold: true } (stay open; finish with
+  // _pickerResolve). Never populated by settings or IPC.
+  property var _pickerOverride: null
+
+  // A8: with no FileChooser portal the FileDialog neither shows a fallback
+  // dialog nor rejects inside the shell (run evidence w2-a8*.log), so an
+  // unguarded pick would hang with the panel yielded forever. Probed once
+  // at init, argv only, no shell string; the Browse buttons stay hidden
+  // while unavailable. _portalAvailableOverride is a test hook (0/1).
+  property bool portalFileChooserAvailable: false
+  property int _portalAvailableOverride: -1
+  property int _pickerWatchdogMsOverride: 0
+  property bool _pickerWatchdogProbe: false
+  readonly property int _effectivePickerWatchdogMs: _pickerWatchdogMsOverride > 0 ? _pickerWatchdogMsOverride : 5000
+  readonly property bool pickerAvailable: _portalAvailableOverride >= 0
+    ? _portalAvailableOverride === 1 : portalFileChooserAvailable
+
+  signal filePicked(string purpose, string path, string errorKey)
+
   // Internal transient state. Never persisted, logged, or exposed via IPC.
   property string _secret: ""
   property bool _pendingAddAfterCreate: false
@@ -98,7 +128,7 @@ Item {
   property bool _lockCmDone: true
   property var _lockOppacryptFailedNames: []
   property var _lockCmStillOpenNames: []
-  property var _existsCallback: null
+  property var _existsRun: null
 
   signal operationFinished(string action, int exitCode, string kind, bool focusPassword)
   // A vault could not be closed on lock, or nobody knows. There is one panel
@@ -115,10 +145,54 @@ Item {
   }
 
   readonly property bool closeOnLock: boolSetting("closeOnLock", false)
+  // The panel's close-on-lock switch. Omarchy saves the value in shell.json
+  // (omarchy bar set) and hands it back through settings, as after a hand
+  // edit. Until then the switch shows the value asked for; the lock handler
+  // only ever reads closeOnLock.
+  property bool closeOnLockSaving: false
+  property bool _closeOnLockWanted: false
+  property bool _closeOnLockPending: false
+  readonly property bool closeOnLockShown: _closeOnLockPending ? _closeOnLockWanted : closeOnLock
+  onCloseOnLockChanged: if (!closeOnLockSaving) _closeOnLockPending = false
+
+  function setCloseOnLock(on) {
+    if (closeOnLockSaving) return false
+    var argv = Model.buildSetSettingArgv("closeOnLock", on === true)
+    if (!argv) return false
+    if (lastResult && lastResult.messageKey === "settings.saveFailed") lastResult = null
+    _closeOnLockWanted = on === true
+    _closeOnLockPending = true
+    closeOnLockSaving = true
+    settingSaveProc.command = argv
+    settingSaveProc.launch()
+    return true
+  }
+
+  function _settingSaveFinished(ok) {
+    closeOnLockSaving = false
+    // Omarchy usually hands the new settings back before the command ends.
+    // If not, the switch keeps the asked-for value until closeOnLock changes.
+    if (!ok || closeOnLock === _closeOnLockWanted) _closeOnLockPending = false
+    if (ok) return
+    lastResult = {
+      action: "settings",
+      exitCode: 1,
+      kind: "error",
+      neutral: false,
+      focusPassword: false,
+      messageKey: "settings.saveFailed",
+      detail: ""
+    }
+  }
   readonly property bool openFolderOnUnlock: boolSetting("openFolder", false)
 
   onPanelOpenChanged: {
     if (panelOpen) {
+      // The portal can start after the shell (login race): while it is not
+      // known to be there, each panel open asks again, so a failed start
+      // probe cannot hide Browse… for the whole session. One-shot, only on
+      // open, never while idle.
+      if (!portalFileChooserAvailable && _portalAvailableOverride < 0) probePortalFileChooser()
       probeAndRefresh()
     } else {
       clearTransientState()
@@ -128,12 +202,25 @@ Item {
 
   Component.onCompleted: {
     if (_autoInit) {
+      probePortalFileChooser()
       probeAndRefresh()
     }
   }
 
+  // One-shot, cheap, argv only (no shell string): ask the session bus whether
+  // the FileChooser portal interface exists. busctl prints "u <version>".
+  function probePortalFileChooser() {
+    if (portalProbe.running) return
+    portalProbe.command = ["/usr/bin/busctl", "--user", "--no-pager", "get-property",
+      "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+      "org.freedesktop.portal.FileChooser", "version"]
+    portalProbe.launch()
+  }
+
   function clearTransientState() {
     _secret = ""
+    // A pending path check may hold a form's password in its callback.
+    _dropExistsRun()
     _pendingAddAfterCreate = false
     _pendingCreatePath = ""
     _pendingCreateLabel = ""
@@ -151,7 +238,7 @@ Item {
   function probeAndRefresh() {
     loadVaultsConfig()
     if (currentUid < 0 && _uidOverride < 0 && !uidProc.running) {
-      uidProc.command = ["id", "-u"]
+      uidProc.command = [Model.ID_BIN, "-u"]
       uidProc.launch()
     }
     probeEnvironment()
@@ -175,18 +262,21 @@ Item {
       recomputeRows()
       return
     }
-    // Probe the size first: a file over the limit is never read in full.
-    vaultsProbe.probe(configPath, function(size) {
-      if (size > Model.MAX_VAULTS_BYTES) {
-        root._vaultsLoaded = true
-        root.configuredVaults = []
-        root.vaultsFileDamaged = true
-        root.vaultsFileError = Model.ERR_VAULTS_TOO_BIG
-        root.recomputeRows()
+    // The read itself is bounded (BoundedFileReader): at most one byte over
+    // the limit is read, so parseVaultsJson reports a file that is too big.
+    vaultsReader.read(configPath, Model.MAX_VAULTS_BYTES, function(result) {
+      if (result.status === "ok") {
+        root.applyVaultsText(result.text)
         return
       }
-      vaultsFileView.path = ""
-      vaultsFileView.path = configPath
+      // A missing vaults.json is normal on first run. Any other failure means
+      // there is a list we cannot see, and saving would destroy it.
+      var missing = result.status === "missing"
+      root._vaultsLoaded = missing
+      root.configuredVaults = []
+      root.vaultsFileDamaged = !missing
+      root.vaultsFileError = missing ? "" : "unreadable"
+      root.recomputeRows()
     })
   }
 
@@ -223,8 +313,8 @@ Item {
     var payload = Model.serializeVaultsJson(nextVaults)
     saveProc.payload = payload
     saveProc.command = [
-      "sh", "-c",
-      'umask 077 && mkdir -p "$1" && tmp="$(/usr/bin/mktemp "$1/.vaults.json.tmp.XXXXXX")" && cat > "$tmp" && chmod 0600 "$tmp" && mv -f "$tmp" "$2" || { if [ -n "$tmp" ]; then /usr/bin/rm -f "$tmp"; fi; exit 1; }',
+      Model.SH_BIN, "-c",
+      'umask 077 && /usr/bin/mkdir -p "$1" && tmp="$(/usr/bin/mktemp "$1/.vaults.json.tmp.XXXXXX")" && /usr/bin/cat > "$tmp" && /usr/bin/chmod 0600 "$tmp" && /usr/bin/mv -f "$tmp" "$2" || { if [ -n "$tmp" ]; then /usr/bin/rm -f "$tmp"; fi; exit 1; }',
       "oppacrypt-save",
       dir,
       configPath
@@ -268,19 +358,20 @@ Item {
     _statusDeferredWork()
   }
 
-  // Work that must happen when a status run ends, however it ended: run a
-  // refresh that was requested while one was in flight, or finish close-on-lock.
+  // Work that must happen when a status run ends, however it ended: finish
+  // close-on-lock, then run a refresh that was requested while one was in
+  // flight. Close-on-lock goes first: a refresh that is asked for again and
+  // again (or one that hangs each time) must never hold it back.
   function _statusDeferredWork() {
-    if (_refreshAgain) {
-      _refreshAgain = false
-      refreshStatus()
-      return
-    }
     // Close on lock with fresh knowledge, or with the last one if status failed.
     if (_lockClosePending && !busy) {
       _lockClosePending = false
       _lockCheckFailed = statusError !== ""
       closeAllOwnedVaults(true)
+    }
+    if (_refreshAgain) {
+      _refreshAgain = false
+      refreshStatus()
     }
   }
 
@@ -369,6 +460,10 @@ Item {
   }
 
   function closeVault(target) {
+    // Nobody can use the panel behind the lock screen, so a close request
+    // there comes over IPC. Refuse it: it would keep the service busy and hold
+    // back close-on-lock.
+    if (_sessionLocked) return false
     if (busy || privProc.running) {
       return rejectWhileBusy("close")
     }
@@ -392,6 +487,7 @@ Item {
 
   function closeAllOwnedVaults(forLock) {
     if (!forLock) {
+      if (_sessionLocked) return false
       if (busy || privProc.running) {
         return rejectWhileBusy("close-all")
       }
@@ -531,6 +627,72 @@ Item {
     return cmBackend.setLabel(vaultId, label)
   }
 
+  // W1: finish a "cryptomator" picker run (Open vault…). A conversion
+  // errorKey or an invalid path launches nothing and shows a clear error;
+  // a valid path launches Cryptomator with it and claims no success.
+  function cryptomatorPickFinished(path, errorKey) {
+    if (errorKey !== "") {
+      lastResult = {
+        action: "cryptomator-open",
+        exitCode: -1,
+        kind: "error",
+        neutral: false,
+        focusPassword: false,
+        messageKey: String(errorKey),
+        detail: ""
+      }
+      return false
+    }
+    var p = String(path === undefined || path === null ? "" : path)
+    if (!Model.isCryptomatorVaultPath(p)) {
+      lastResult = {
+        action: "cryptomator-open",
+        exitCode: -1,
+        kind: "error",
+        neutral: false,
+        focusPassword: false,
+        messageKey: "cryptomator.openInvalid",
+        detail: ""
+      }
+      return false
+    }
+    var res = cmBackend.openVaultPath(p)
+    if (!res || !res.ok) {
+      lastResult = {
+        action: "cryptomator-open",
+        exitCode: -1,
+        kind: "error",
+        neutral: false,
+        focusPassword: false,
+        messageKey: (res && res.messageKey) ? String(res.messageKey) : "result.other",
+        detail: ""
+      }
+      return false
+    }
+    clearLastResult() // no success claim: Cryptomator decides
+    return true
+  }
+
+  // W1: New vault… launches Cryptomator with no argument; creating happens
+  // in Cryptomator's own window.
+  function newCryptomatorVault() {
+    var res = cmBackend.openNewVault()
+    if (!res || !res.ok) {
+      lastResult = {
+        action: "cryptomator-new",
+        exitCode: -1,
+        kind: "error",
+        neutral: false,
+        focusPassword: false,
+        messageKey: (res && res.messageKey) ? String(res.messageKey) : "result.other",
+        detail: ""
+      }
+      return false
+    }
+    clearLastResult()
+    return true
+  }
+
   function takeLockCheckFailed() {
     var failed = _lockCheckFailedNotice
     _lockCheckFailedNotice = false
@@ -576,15 +738,171 @@ Item {
     return true
   }
 
+  // --- System file picker (W2) ---------------------------------------------
+
+  // Opens the one system picker for purpose "add" | "create" | "cryptomator".
+  // startPath is the path currently typed in the form; its folder becomes the
+  // dialog's start folder when it exists, otherwise $HOME is used. Only one
+  // picker at a time: a second request while one is open or pending is ignored.
+  // Returns true when the request was accepted.
+  function pickFile(purpose, startPath) {
+    if (_pickerBusy) return false
+    if (purpose !== "add" && purpose !== "create" && purpose !== "cryptomator") return false
+    var sp = String(startPath === undefined || startPath === null ? "" : startPath)
+    _pickerPurpose = purpose
+    _pickerBusy = true
+    var slash = sp.lastIndexOf("/")
+    var folder = slash > 0 ? sp.slice(0, slash) : ""
+    var name = slash >= 0 ? sp.slice(slash + 1) : sp
+    if (folder === "" || !Model.isValidAbsolutePath(folder)) {
+      _pickerOpenWithFolder(purpose, name, "")
+      return true
+    }
+    // The typed folder becomes the start folder only when it exists.
+    pickerFolderProbe.probe(folder, function(size) {
+      if (!_pickerBusy || _pickerPurpose !== purpose) return
+      _pickerOpenWithFolder(purpose, name, size >= 0 ? folder : "")
+    })
+    return true
+  }
+
+  // folder: absolute folder path, or "" to use $HOME.
+  function _pickerOpenWithFolder(purpose, name, folder) {
+    var home = Quickshell.env("HOME")
+    var homeUrl = home !== "" && home.charAt(0) === "/" ? _pathToFileUrl(home) : ""
+    var currentFolder = folder !== "" ? _pathToFileUrl(folder) : homeUrl
+    var texts = pickerTexts || {}
+    var config
+    if (purpose === "create") {
+      config = {
+        save: true,
+        nameFilters: [texts.vault || "VeraCrypt-compatible vault (*.vc)"],
+        defaultSuffix: "vc",
+        currentFolder: currentFolder,
+        selectedFile: name !== "" && currentFolder !== "" ? currentFolder + "/" + encodeURIComponent(name) : ""
+      }
+    } else if (purpose === "cryptomator") {
+      config = {
+        save: false,
+        nameFilters: [texts.cryptomator || "Cryptomator vault (*.cryptomator)", texts.all || "All files (*)"],
+        defaultSuffix: "",
+        currentFolder: currentFolder,
+        selectedFile: ""
+      }
+    } else {
+      config = {
+        save: false,
+        nameFilters: [texts.vaults || "VeraCrypt-compatible vaults (*.vc *.hc *.tc)", texts.all || "All files (*)"],
+        defaultSuffix: "",
+        currentFolder: currentFolder,
+        selectedFile: ""
+      }
+    }
+    var res = null
+    if (typeof _pickerOverride === "function") {
+      res = _pickerOverride(purpose, config)
+      if (res && res.hold === true) {
+        pickerOpen = true
+        return
+      }
+      _pickerBusy = false
+      _pickerPurpose = ""
+      if (res === undefined || res === null) {
+        filePicked(purpose, "", "") // cancel: no change, no error
+        return
+      }
+      _pickerFinish(purpose, res.url !== undefined ? String(res.url) : "")
+      return
+    }
+    // No FileChooser portal: never open a dialog that would hang (A8). The
+    // override hook above still runs, so tests never touch this path.
+    if (!root.pickerAvailable) {
+      _pickerBusy = false
+      _pickerPurpose = ""
+      filePicked(purpose, "", "") // cancel: no change, no error
+      return
+    }
+    pickerOpen = true
+    filePicker.open(purpose, config)
+  }
+
+  // A local absolute path as a file:// URL, percent-encoded per segment, so
+  // spaces, '#', '%', '?' and non-ASCII in a typed path cannot corrupt the URL.
+  function _pathToFileUrl(p) {
+    return "file://" + String(p).split("/").map(function(seg) { return encodeURIComponent(seg) }).join("/")
+  }
+
+  // Converts the dialog's URL and reports the result. Empty URL means cancel.
+  function _pickerFinish(purpose, url) {
+    _pickerBusy = false
+    pickerOpen = false
+    _pickerPurpose = ""
+    if (url === "") {
+      filePicked(purpose, "", "")
+      return
+    }
+    var conv = Model.fileUrlToPath(url)
+    if (!conv.ok) {
+      filePicked(purpose, "", conv.errorKey)
+      return
+    }
+    filePicked(purpose, conv.path, "")
+  }
+
+  function _pickerDialogResolved(purpose, fileUrl) {
+    if (!_pickerBusy) return
+    _pickerFinish(purpose, String(fileUrl))
+  }
+
+  function _pickerDialogDismissed(purpose) {
+    if (!_pickerBusy) return
+    _pickerFinish(purpose, "")
+  }
+
+  // Test hook: finish a picker that the override left open ({ hold: true }).
+  function _pickerResolve(url) {
+    if (!pickerOpen) return
+    _pickerFinish(_pickerPurpose, String(url === undefined || url === null ? "" : url))
+  }
+
   function checkPathExists(path, callback) {
     if (!Model.isValidAbsolutePath(path)) {
       if (typeof callback === "function") callback(false)
       return
     }
-    _existsCallback = callback
-    if (existsProc.running) existsProc.running = false
-    existsProc.command = ["test", "-e", path]
-    existsProc.launch()
+    _dropExistsRun()
+    // A process object per check: a stopped check still reports its exit
+    // later, and that report must not answer the next one.
+    _startExistsRun(existsComp.createObject(root, { callback: callback, command: [Model.TEST_BIN, "-e", path] }))
+  }
+
+  // Started only once the object is complete, so a run that ends at once can
+  // be destroyed at once.
+  function _startExistsRun(run) {
+    _existsRun = run
+    run.launch()
+  }
+
+  function _dropExistsRun() {
+    _disposeExistsRun(_existsRun)
+  }
+
+  // Its callback is never called, its process is stopped, and a late exit is
+  // ignored.
+  function _disposeExistsRun(run) {
+    if (!run) return
+    if (_existsRun === run) _existsRun = null
+    run.callback = null
+    run.done = true
+    if (run.running) run.running = false
+    run.destroy()
+  }
+
+  function _existsFinished(run, exitCode) {
+    if (run.done) return
+    var cb = run.callback
+    _disposeExistsRun(run)
+    if (typeof cb === "function") cb(exitCode === 0)
   }
 
   function openFolderFor(mountpoint) {
@@ -597,7 +915,7 @@ Item {
       }
     }
     if (!allowed) return false
-    Quickshell.execDetached(["xdg-open", mountpoint])
+    Quickshell.execDetached([Model.XDG_OPEN_BIN, mountpoint])
     return true
   }
 
@@ -608,6 +926,10 @@ Item {
     // Always wipe every password on lock. Unlocking only cancels a close that
     // has not started, so it cannot hit a vault opened after the lock.
     if (nowLocked) {
+      // A pick in flight cannot be answered reliably after the lock (the
+      // portal window may be gone); cancel it so pickerOpen cannot stay true
+      // and yield every panel forever.
+      if (pickerOpen || _pickerBusy) _pickerFinish(_pickerPurpose, "")
       clearTransientState()
       wipeRequested()
       if (closeOnLock) {
@@ -615,8 +937,12 @@ Item {
         _lockCmStillOpenNames = []
         let oppActive = cliFound && !setupInfo.needed
         _lockOppacryptDone = !oppActive
+        // Without a working CLI nothing can be closed. Say so when a vault
+        // may be open: the CLI is installed, or one was seen open earlier.
+        if (!oppActive && (cliFound || openVaults.length > 0)) _lockCheckFailed = true
         let cmRes = cmBackend.lockAllOpen(true)
         _lockCmDone = !cmRes.waiting
+        if (!oppActive) _maybeEmitLockNotice()
         if (oppActive) {
           // Ask first what is open. While an operation runs, its end asks again.
           _lockClosePending = true
@@ -652,9 +978,10 @@ Item {
   // Runs ONLY while panelOpen is true; 0 timers while idle/closed.
   Timer {
     id: panelRefreshTimer
+    objectName: "panelRefreshTimer"
     interval: 3000
     repeat: true
-    running: root.panelOpen && root.probed && !root.needsSetup && !root.busy
+    running: root.panelOpen && root.probed && !root.needsSetup && !root.busy && !root._sessionLocked
     onTriggered: root.refreshStatus()
   }
 
@@ -730,20 +1057,10 @@ Item {
     }
   }
 
-  FileView {
-    id: vaultsFileView
-    path: ""
-    onLoaded: root.applyVaultsText(text())
-    onLoadFailed: function(error) {
-      // A missing vaults.json is normal on first run. Any other failure means
-      // there is a list we cannot see, and saving would destroy it.
-      var missing = error === FileViewError.FileNotFound
-      root._vaultsLoaded = missing
-      root.configuredVaults = []
-      root.vaultsFileDamaged = !missing
-      root.vaultsFileError = missing ? "" : "unreadable"
-      root.recomputeRows()
-    }
+  Job {
+    id: settingSaveProc
+    onExited: function(exitCode, exitStatus) { root._settingSaveFinished(exitCode === 0 && exitStatus !== 1) }
+    onFailedToStart: root._settingSaveFinished(false)
   }
 
   Job {
@@ -757,6 +1074,60 @@ Item {
           root.recomputeRows()
         }
       }
+    }
+  }
+
+  // A8 portal probe: one-shot, read-only D-Bus query via argv (no shell).
+  Job {
+    id: portalProbe
+    stdout: StdioCollector { id: portalProbeOut; waitForEnd: true }
+    onFailedToStart: root.portalFileChooserAvailable = false
+    onExited: function(exitCode) {
+      var out = String(portalProbeOut.text || "").trim()
+      var m = /(\d+)\s*$/.exec(out)
+      root.portalFileChooserAvailable = exitCode === 0 && m !== null && parseInt(m[1], 10) >= 1
+    }
+  }
+
+  // Watchdog while a pick is in flight. GetNameOwner (unlike get-property) does
+  // NOT D-Bus-activate the portal, so a dead portal is detected as dead instead
+  // of being restarted by the probe itself (proven in
+  // evidence/review-probe-getnameowner.log). If the portal process is gone,
+  // the FileDialog never resolves — cancel the pick. Runs only while the
+  // picker is open — never while idle.
+  Job {
+    id: portalOwnerProbe
+    onFailedToStart: {
+      if (root._pickerWatchdogProbe) {
+        root._pickerWatchdogProbe = false
+        if (root.pickerOpen) root._pickerFinish(root._pickerPurpose, "")
+      }
+    }
+    onExited: function(exitCode) {
+      if (root._pickerWatchdogProbe) {
+        root._pickerWatchdogProbe = false
+        if (exitCode !== 0 && root.pickerOpen) root._pickerFinish(root._pickerPurpose, "")
+      }
+    }
+  }
+
+  Timer {
+    id: pickerWatchdog
+    interval: root._effectivePickerWatchdogMs
+    repeat: true
+    running: root.pickerOpen
+    onTriggered: {
+      if (root._portalAvailableOverride >= 0) {
+        if (root._portalAvailableOverride === 0 && root.pickerOpen)
+          root._pickerFinish(root._pickerPurpose, "")
+        return
+      }
+      if (portalOwnerProbe.running) return
+      root._pickerWatchdogProbe = true
+      portalOwnerProbe.command = ["/usr/bin/busctl", "--user", "--no-pager", "call",
+        "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+        "GetNameOwner", "s", "org.freedesktop.portal.Desktop"]
+      portalOwnerProbe.launch()
     }
   }
 
@@ -839,8 +1210,21 @@ Item {
     onTriggered: root._onStatusTimeout()
   }
 
+  BoundedFileReader {
+    id: vaultsReader
+    objectName: "vaultsReader"
+  }
+
+  // The one system file picker (W2) and the probe that resolves the start
+  // folder of a pick request.
+  FilePicker {
+    id: filePicker
+    onResolved: function(purpose, fileUrl) { root._pickerDialogResolved(purpose, fileUrl) }
+    onDismissed: function(purpose) { root._pickerDialogDismissed(purpose) }
+  }
+
   FileSizeProbe {
-    id: vaultsProbe
+    id: pickerFolderProbe
   }
 
   Job {
@@ -872,12 +1256,14 @@ Item {
     }
   }
 
-  Job {
-    id: existsProc
-    onExited: function(exitCode) {
-      var cb = root._existsCallback
-      root._existsCallback = null
-      if (typeof cb === "function") cb(exitCode === 0)
+  Component {
+    id: existsComp
+    Job {
+      id: existsRun
+      property var callback: null
+      property bool done: false
+      onFailedToStart: root._existsFinished(existsRun, 127)
+      onExited: function(exitCode) { root._existsFinished(existsRun, exitCode) }
     }
   }
 

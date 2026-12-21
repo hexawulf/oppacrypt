@@ -10,6 +10,10 @@ QtObject {
   property var fileErrors: ({})
   property var fileLoads: []
   property var missingPrograms: []
+  // Bounded reads (BoundedFileReader): paths in order, and an optional
+  // handler(path, cap, proc) that answers instead of fileContents.
+  property var boundedReads: []
+  property var readHandler: null
 
   signal fileChangedNotification(string changedPath)
 
@@ -22,6 +26,8 @@ QtObject {
     fileErrors = {}
     fileLoads = []
     missingPrograms = []
+    boundedReads = []
+    readHandler = null
   }
 
   function env(key) {

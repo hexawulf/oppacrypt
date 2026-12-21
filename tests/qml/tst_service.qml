@@ -44,10 +44,29 @@ TestCase {
     }
   }
 
+  // Every Timer in the service tree (the service, its backends and probes).
+  function collectTimers(obj, out, seen) {
+    if (!obj || seen.indexOf(obj) !== -1) return
+    seen.push(obj)
+    if (String(obj).indexOf("QQmlTimer") === 0) out.push(obj)
+    var kids = obj.data || obj.resources || []
+    for (var i = 0; i < kids.length; i++) collectTimers(kids[i], out, seen)
+  }
+
   function test_idleStartsNoProcesses() {
     var svc = createService({ handler: makeReadyHandler() })
     compare(svc.panelOpen, false)
     compare(Quickshell.startedProcesses.length, 0)
+    // AUDIT: also no running timer (the review planted an always-on timer
+    // that only the e2e idle check caught).
+    var timers = []
+    collectTimers(svc, timers, [])
+    verify(timers.length >= 3, "timer walk must see the service timers, saw " + timers.length)
+    var running = []
+    for (var i = 0; i < timers.length; i++) {
+      if (timers[i].running) running.push(String(timers[i]) + " interval=" + timers[i].interval)
+    }
+    compare(running.length, 0, "timers running while idle: " + running.join(", "))
   }
 
   function test_probeSetupStates() {
@@ -155,7 +174,7 @@ TestCase {
       // Password MUST be on stdin, NEVER in argv, and _secret MUST be cleared immediately.
       compare(seenStdin, "super-secret-pw\n")
       verify(seenArgv.join(" ").indexOf("super-secret-pw") === -1)
-      compare(seenArgv[0], "pkexec")
+      compare(seenArgv[0], "/usr/bin/pkexec")
       compare(seenArgv[1], "/usr/local/bin/oppacrypt-cli")
       compare(seenArgv[2], "open")
       compare(svc._secret, "")
@@ -226,7 +245,7 @@ TestCase {
           hungProc = proc
           return { async: true } // never exits on its own
         }
-        if (argv[0] === "pkexec") { closed.push(argv[argv.length - 1]); return { exitCode: 0 } }
+        if (argv[0] === "/usr/bin/pkexec") { closed.push(argv[argv.length - 1]); return { exitCode: 0 } }
         return { exitCode: 0, stdout: "" }
       }
     })
@@ -290,40 +309,47 @@ TestCase {
 
   // W3.2: vaults.json is size-probed before the FileView reads it; a file over
   // the limit is never read in full.
+  // The bounded reader's cap (maxBytes + 1) for the last read of path, or -1.
+  function boundedReadCap(path) {
+    var procs = Quickshell.startedProcesses
+    for (var i = procs.length - 1; i >= 0; i--) {
+      var c = procs[i].command
+      var at = c.indexOf("oppacrypt-read")
+      if (at !== -1 && c[at + 1] === path) return parseInt(c[at + 2], 10)
+    }
+    return -1
+  }
+
+  // GHSA-qj8r-xrhw-x4p7: the read itself is bounded, not a size check before
+  // it. No FileView reads vaults.json; the bounded reader reads at most
+  // MAX_VAULTS_BYTES + 1 bytes, so the parser reports the file too big.
   function test_vaultsJsonReadIsBounded() {
     var configPath = "/home/alex/.config/oppacrypt/vaults.json"
     var huge = '{"version":1,"vaults":[]}' + " ".repeat(70000)
     var files = {}
     files[configPath] = huge
-    var statArgv = null
     var svc = createService({
       files: files,
-      handler: function(argv, stdin, proc) {
-        if (argv[0] === "/usr/bin/stat") { statArgv = argv.slice(0); return { exitCode: 0, stdout: "70000\n" } }
-        return { exitCode: 0, stdout: "" }
-      }
+      handler: function(argv, stdin, proc) { return { exitCode: 0, stdout: "" } }
     })
     svc.loadVaultsConfig()
     compare(svc.vaultsFileDamaged, true)
     compare(svc.vaultsFileError, "file exceeds 64 KiB limit")
-    verify(statArgv !== null, "no size probe ran before the load")
-    compare(statArgv, ["/usr/bin/stat", "-c", "%s", configPath])
-    verify(Quickshell.fileLoads.indexOf(configPath) === -1, "the oversized file was read in full")
+    compare(boundedReadCap(configPath), Model.MAX_VAULTS_BYTES + 1, "vaults.json was not read through the bounded reader")
+    verify(Quickshell.fileLoads.indexOf(configPath) === -1, "the oversized file was read by a FileView")
     compare(svc.saveVaultsConfig([]), false)
 
-    // Positive control: a small file is probed and then read normally.
+    // Positive control: a small file is read normally, through the reader.
     var smallFiles = {}
     smallFiles[configPath] = '{"version":1,"vaults":[{"path":"/home/alex/a.vc","label":"A","readOnly":false}]}'
     var svc2 = createService({
       files: smallFiles,
-      handler: function(argv, stdin, proc) {
-        if (argv[0] === "/usr/bin/stat") return { exitCode: 0, stdout: "90\n" }
-        return { exitCode: 0, stdout: "" }
-      }
+      handler: function(argv, stdin, proc) { return { exitCode: 0, stdout: "" } }
     })
     svc2.loadVaultsConfig()
     compare(svc2.vaultsFileDamaged, false)
     compare(svc2.configuredVaults.length, 1)
-    verify(Quickshell.fileLoads.indexOf(configPath) !== -1, "the small file was not read")
+    compare(boundedReadCap(configPath), Model.MAX_VAULTS_BYTES + 1, "the small file was not read through the bounded reader")
+    verify(Quickshell.fileLoads.indexOf(configPath) === -1, "the small file was read by a FileView")
   }
 }

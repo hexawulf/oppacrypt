@@ -50,6 +50,13 @@ Item {
         property var lastResult: null
         property string statusError: ""
         property var calls: []
+        // W1 onboarding state (defaults mirror an installed Cryptomator).
+        property bool cryptomatorInstalled: true
+        property string cryptomatorSettingsReason: ""
+        property bool pickerAvailable: true
+        property var pickerTexts: ({})
+        property var pickResult: ({ ok: true })
+        property var newVaultResult: ({ ok: true })
 
         signal operationFinished(string action, int exitCode, string kind, bool focusPassword)
         signal wipeRequested()
@@ -69,6 +76,21 @@ Item {
         function openCryptomatorFolder(id) { calls = calls.concat([["cm-folder", id]]); return true }
         function setCryptomatorLabel(id, lbl) { calls = calls.concat([["cm-label", id, lbl]]); return { ok: true, errorKey: "" } }
         function takeLockNotice() { return "" }
+        // W1 mocks: the picker request and the two onboarding actions.
+        function pickFile(purpose, startPath) { calls = calls.concat([["pick", purpose, startPath]]); return true }
+        function cryptomatorPickFinished(path, errorKey) {
+          calls = calls.concat([["cm-pick-finished", path, errorKey]])
+          if (errorKey !== "") { lastResult = { messageKey: String(errorKey), neutral: false }; return false }
+          if (!pickResult.ok) { lastResult = { messageKey: "cryptomator.openInvalid", neutral: false }; return false }
+          lastResult = null
+          return true
+        }
+        function newCryptomatorVault() {
+          calls = calls.concat([["cm-new-vault"]])
+          if (!newVaultResult.ok) { lastResult = { messageKey: "result.other", neutral: false }; return false }
+          lastResult = null
+          return true
+        }
       }
     }
 
@@ -118,12 +140,19 @@ Item {
     }
 
     function test_cryptomatorHiddenWhenAbsentAndShrinksEmptyWhenOnlyCm() {
-      // No Cryptomator vaults: full empty state shown, section hidden.
-      let svcEmpty = createTemporaryObject(fakeSvcComp, tc, { rows: [], cryptomatorRows: [] })
+      // Not installed (W1): full empty state with the one-line tip, section hidden.
+      let svcEmpty = createTemporaryObject(fakeSvcComp, tc, { rows: [], cryptomatorRows: [], cryptomatorInstalled: false })
       let viewEmpty = createTemporaryObject(contentComp, host, { service: svcEmpty })
       compare(findChild(viewEmpty, "emptyState").visible, true)
+      compare(findChild(viewEmpty, "emptyCryptomatorTip").visible, true, "tip shows when not installed")
       compare(findChild(viewEmpty, "compactOppacryptEmpty").visible, false)
       compare(findChild(viewEmpty, "cryptomatorSection").visible, false)
+
+      // A5: the tip is absent once an Oppacrypt vault exists (empty state gone).
+      let svcList = createTemporaryObject(fakeSvcComp, tc, { rows: sampleOppaRows(), cryptomatorRows: [], cryptomatorInstalled: false })
+      let viewList = createTemporaryObject(contentComp, host, { service: svcList })
+      compare(findChild(viewList, "emptyState").visible, false)
+      compare(findChild(viewList, "emptyCryptomatorTip").visible, false, "no tip once an Oppacrypt vault exists")
 
       // Cryptomator vaults only: Oppacrypt empty shrinks to two buttons.
       let svcCmOnly = createTemporaryObject(fakeSvcComp, tc, { rows: [], cryptomatorRows: sampleCmRows() })
@@ -158,7 +187,7 @@ Item {
       Quickshell.detachedCalls = []
       repo.clicked()
       compare(Quickshell.detachedCalls.length, 1)
-      compare(Quickshell.detachedCalls[0].join(" "), "xdg-open https://github.com/hexawulf/oppacrypt")
+      compare(Quickshell.detachedCalls[0].join(" "), "/usr/bin/xdg-open https://github.com/hexawulf/oppacrypt")
       compare(closedCount, 1)
       closedCount = 0
 
@@ -233,6 +262,101 @@ Item {
       compare(findChild(cmSec, "rowOpenRoButton"), null)
       compare(findChild(cmSec, "rowAddButton"), null)
       compare(findChild(cmSec, "rowRemoveButton"), null)
+    }
+
+    // W1: installed with no vaults -> hint line plus both buttons, no tip.
+    function test_cmEmptyStateShowsHintAndButtons() {
+      let svc = createTemporaryObject(fakeSvcComp, tc, { rows: [], cryptomatorRows: [] })
+      let view = createTemporaryObject(contentComp, host, { service: svc })
+      compare(findChild(view, "cryptomatorSection").visible, true)
+      compare(findChild(view, "cryptomatorEmptyHint").visible, true)
+      compare(findChild(view, "cryptomatorSettingsWarning").visible, false)
+      compare(findChild(view, "cmOpenVaultButton").visible, true)
+      compare(findChild(view, "cmNewVaultButton").visible, true)
+      compare(findChild(view, "emptyCryptomatorTip").visible, false, "no not-installed tip when installed")
+    }
+
+    // W1: unreadable settings -> sanitized warning line plus both buttons.
+    function test_cmUnreadableSettingsShowsWarning() {
+      let svc = createTemporaryObject(fakeSvcComp, tc, {
+        rows: [], cryptomatorRows: [], cryptomatorSettingsReason: "unreadable settings"
+      })
+      let view = createTemporaryObject(contentComp, host, { service: svc })
+      let warn = findChild(view, "cryptomatorSettingsWarning")
+      compare(warn.visible, true)
+      compare(warn.text, "unreadable settings")
+      compare(findChild(view, "cryptomatorEmptyHint").visible, false)
+      compare(findChild(view, "cmOpenVaultButton").visible, true)
+      compare(findChild(view, "cmNewVaultButton").visible, true)
+    }
+
+    // W1: Open vault… asks the service picker for purpose "cryptomator".
+    function test_cmOpenVaultButtonAsksPicker() {
+      let svc = createTemporaryObject(fakeSvcComp, tc, { rows: [], cryptomatorRows: [] })
+      let view = createTemporaryObject(contentComp, host, { service: svc })
+      findChild(view, "cmOpenVaultButton").clicked()
+      compare(svc.calls.length, 1)
+      compare(svc.calls[0][0], "pick")
+      compare(svc.calls[0][1], "cryptomator")
+    }
+
+    // W1/A2: a valid pick goes to the service and closes the panel so
+    // Cryptomator's window gets the keyboard.
+    function test_cmValidPickLaunchesAndClosesPanel() {
+      let svc = createTemporaryObject(fakeSvcComp, tc, { rows: [], cryptomatorRows: [] })
+      let view = createTemporaryObject(contentComp, host, { service: svc })
+      let closed = 0
+      view.closePanelRequested.connect(function() { closed++ })
+      view.cryptomatorPickFinished("/home/alex/cm/personal.cryptomator", "")
+      compare(svc.calls.length, 1)
+      compare(svc.calls[0][0], "cm-pick-finished")
+      compare(svc.calls[0][1], "/home/alex/cm/personal.cryptomator")
+      compare(closed, 1, "panel closes so Cryptomator gets the keyboard")
+    }
+
+    // W1/A3: invalid picks launch nothing, show an error and keep the panel open.
+    function test_cmInvalidPickLaunchesNothing() {
+      let svc = createTemporaryObject(fakeSvcComp, tc, { rows: [], cryptomatorRows: [], pickResult: ({ ok: false }) })
+      let view = createTemporaryObject(contentComp, host, { service: svc })
+      let closed = 0
+      view.closePanelRequested.connect(function() { closed++ })
+      view.cryptomatorPickFinished("/home/alex/cm/not-a-vault.vc", "")
+      compare(closed, 0, "panel stays open")
+      verify(svc.lastResult !== null, "an error is shown")
+      compare(svc.lastResult.messageKey, "cryptomator.openInvalid")
+      // Picker conversion errors path through the same route.
+      view.cryptomatorPickFinished("", "picker.error.documentPortal")
+      compare(svc.lastResult.messageKey, "picker.error.documentPortal")
+      compare(closed, 0, "still no launch, panel still open")
+    }
+
+    // W1: New vault… launches via the service and closes the panel.
+    function test_cmNewVaultButtonLaunchesAndCloses() {
+      let svc = createTemporaryObject(fakeSvcComp, tc, { rows: [], cryptomatorRows: [] })
+      let view = createTemporaryObject(contentComp, host, { service: svc })
+      let closed = 0
+      view.closePanelRequested.connect(function() { closed++ })
+      findChild(view, "cmNewVaultButton").clicked()
+      compare(svc.calls.length, 1)
+      compare(svc.calls[0][0], "cm-new-vault")
+      compare(closed, 1)
+    }
+
+    // W1: while busy the section hides and both buttons are disabled.
+    function test_cmButtonsDisabledWhileBusy() {
+      let svc = createTemporaryObject(fakeSvcComp, tc, { rows: [], cryptomatorRows: [], busy: true })
+      let view = createTemporaryObject(contentComp, host, { service: svc })
+      compare(findChild(view, "cryptomatorSection").visible, false, "section hides while busy")
+      compare(findChild(view, "cmOpenVaultButton").enabled, false)
+      compare(findChild(view, "cmNewVaultButton").enabled, false)
+    }
+
+    // W1/A8: Open vault… needs the picker; New vault… does not.
+    function test_cmOpenVaultHiddenWithoutPortal() {
+      let svc = createTemporaryObject(fakeSvcComp, tc, { rows: [], cryptomatorRows: [], pickerAvailable: false })
+      let view = createTemporaryObject(contentComp, host, { service: svc })
+      compare(findChild(view, "cmOpenVaultButton").visible, false, "Open vault… needs the picker")
+      compare(findChild(view, "cmNewVaultButton").visible, true, "New vault… needs no picker")
     }
 
     function test_openNoLockShowsHintAndCountsInBarIcon() {

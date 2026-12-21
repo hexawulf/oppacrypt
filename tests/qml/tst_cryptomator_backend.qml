@@ -88,7 +88,7 @@ Item {
       Quickshell.fileContents = files
 
       Quickshell.processHandler = function(argv, stdin, proc) {
-        if (argv[0] === "test" && argv[1] === "-x") {
+        if (argv[0] === "/usr/bin/test" && argv[1] === "-x") {
           return { exitCode: o.binaryPresent === false ? 1 : 0 }
         }
         if (argv[1] === "version") {
@@ -106,7 +106,7 @@ Item {
             })
           }
         }
-        if (argv[0] === "pkexec" && typeof o.onPriv === "function") {
+        if (argv[0] === "/usr/bin/pkexec" && typeof o.onPriv === "function") {
           return o.onPriv(argv, stdin, proc)
         }
         if (argv[0] === "/usr/bin/stat" && typeof o.onStat === "function") {
@@ -191,7 +191,7 @@ Item {
       // Open folder re-reads mountinfo and runs xdg-open on the exact mountpoint.
       compare(svc.openCryptomatorFolder("v1"), true)
       compare(launched.length, 1)
-      compare(launched[0], ["xdg-open", "/home/alex/.local/share/Cryptomator/mnt/Vault One"])
+      compare(launched[0], ["/usr/bin/xdg-open", "/home/alex/.local/share/Cryptomator/mnt/Vault One"])
 
       // Show in Cryptomator for attention and unknown vaults launches exact argv.
       compare(svc.showCryptomatorInApp("v2").ok, true)
@@ -274,7 +274,7 @@ Item {
       // Even if `test` itself cannot start, binaryFound stays false and nothing hangs.
       Quickshell.reset()
       SystemTray.reset()
-      Quickshell.missingPrograms = ["test"]
+      Quickshell.missingPrograms = ["/usr/bin/test"]
       Quickshell.fileContents = {}
       Quickshell.fileContents[settingsPath] = JSON.stringify({
         directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }]
@@ -470,10 +470,10 @@ Item {
 
       // Exactly ONE notification sent across both monitors, naming BOTH vaults!
       compare(Quickshell.detachedCalls.length, 1)
-      compare(Quickshell.detachedCalls[0][0], "omarchy-notification-send")
-      verify(Quickshell.detachedCalls[0][2].indexOf("oppa-busy") !== -1)
-      verify(Quickshell.detachedCalls[0][2].indexOf("CM-Busy") !== -1)
-      verify(Quickshell.detachedCalls[0][2].indexOf("CM-OK") === -1)
+      compare(Quickshell.detachedCalls[0].slice(0, 3), ["omarchy-notification-send", "-u", "critical"])
+      verify(Quickshell.detachedCalls[0][4].indexOf("oppa-busy") !== -1)
+      verify(Quickshell.detachedCalls[0][4].indexOf("CM-Busy") !== -1)
+      verify(Quickshell.detachedCalls[0][4].indexOf("CM-OK") === -1)
       assertNoForbiddenClicks()
     }
 
@@ -495,6 +495,33 @@ Item {
       svc.handleSessionLockedChanged(true)
       wait(90)
       compare(notes.length, 1)
+      compare(notes[0], "NoTrayVault")
+      compare(SystemTray.clickedEntries.length, 0)
+    }
+
+    // LOGIC-005 (security audit 2026-12-21): without a tray the rows come
+    // from the last mountinfo read. A vault unlocked in Cryptomator's own
+    // window since then must still be found, and reported, at lock.
+    function test_closeOnLockWithoutTraySeesVaultMountedSinceLastRead() {
+      var svc = makeEnv({
+        withCli: false,
+        settings: { directories: [{ id: "nl1", path: "/home/alex/nl", displayName: "NoTrayVault" }] },
+        mountInfo: "",
+        trayItems: [],
+        serviceSettings: { closeOnLock: true },
+        lockDelayMs: 40
+      })
+      var notes = []
+      svc.notificationRequested.connect(function() { notes.push(svc.takeLockNotice()) })
+      compare(svc.cryptomatorRows[0].state, "locked")
+      // Unlocked in Cryptomator's window; the plugin has not looked since.
+      var files = Quickshell.fileContents
+      files[mountPath] = mountLine("/home/alex/.local/share/Cryptomator/mnt/NoTrayVault")
+      Quickshell.fileContents = files
+      compare(svc.cryptomatorRows[0].state, "locked")
+
+      svc.handleSessionLockedChanged(true)
+      tryVerify(function() { return notes.length === 1 }, 1000, "the open vault was not reported")
       compare(notes[0], "NoTrayVault")
       compare(SystemTray.clickedEntries.length, 0)
     }
@@ -552,7 +579,7 @@ Item {
       Quickshell.fileContents = files
       var binProc = null
       Quickshell.processHandler = function(argv, stdin, proc) {
-        if (argv[0] === "test" && argv[1] === "-x") {
+        if (argv[0] === "/usr/bin/test" && argv[1] === "-x") {
           binProc = proc
           return { async: true }
         }
@@ -576,36 +603,90 @@ Item {
 
     // W3.2: Cryptomator's settings.json is size-probed before the FileView
     // reads it, on first load and on every watched change.
+    // GHSA-qj8r-xrhw-x4p7: no FileView reads Cryptomator's settings; the
+    // bounded reader reads at most MAX_SETTINGS_BYTES + 1 bytes, also after a
+    // watched change.
     function test_settingsReadIsBounded() {
       var huge = JSON.stringify({ directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }] }) + " ".repeat(300000)
-      var big = true
-      function statHandler(argv) {
-        var p = argv[argv.length - 1]
-        if (p === settingsPath) return { exitCode: 0, stdout: big ? "300000" : "120" }
-        return { exitCode: 0, stdout: "" }
-      }
-      var svc = makeEnv({ settings: huge, onStat: statHandler })
+      var svc = makeEnv({ settings: huge })
       compare(svc.cryptomatorPresent, false)
       compare(svc.cryptomatorRows.length, 0)
       verify(svc.cryptomator.settingsReason.indexOf("256 KiB") !== -1, "oversized settings not reported: " + svc.cryptomator.settingsReason)
-      verify(Quickshell.fileLoads.indexOf(settingsPath) === -1, "the oversized settings file was read in full")
+      verify(Quickshell.boundedReads.indexOf(settingsPath) !== -1, "the settings file was not read through the bounded reader")
+      verify(Quickshell.fileLoads.indexOf(settingsPath) === -1, "the oversized settings file was read by a FileView")
 
-      // Positive control: small settings are probed and read.
-      big = false
-      var svc2 = makeEnv({
-        settings: { directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }] },
-        onStat: statHandler
-      })
+      // Positive control: small settings are read, through the reader.
+      var svc2 = makeEnv({ settings: { directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }] } })
       compare(svc2.cryptomatorPresent, true)
-      verify(Quickshell.fileLoads.indexOf(settingsPath) !== -1, "the small settings file was not read")
+      verify(Quickshell.boundedReads.indexOf(settingsPath) !== -1, "the small settings file was not read through the bounded reader")
 
-      // A watched change that grows over the limit is not re-read either.
-      var loadsBefore = Quickshell.fileLoads.length
-      big = true
+      // A watched change that grows over the limit is read bounded again.
+      function settingsReads() { return Quickshell.boundedReads.filter(function(p) { return p === settingsPath }).length }
+      var readsBefore = settingsReads()
       Quickshell.fileContents[settingsPath] = huge
       Quickshell.notifyFileChanged(settingsPath)
       verify(svc2.cryptomator.settingsReason.indexOf("256 KiB") !== -1, "oversized watched settings not reported")
-      compare(Quickshell.fileLoads.length, loadsBefore, "the oversized watched file was re-read")
+      // Both services of this test watch the file, so each reads it again.
+      verify(settingsReads() >= readsBefore + 1, "the watched change was not read through the bounded reader")
+      verify(Quickshell.fileLoads.indexOf(settingsPath) === -1, "the watched file was read by a FileView")
+    }
+
+    // W1/A2: Open vault… launches exactly [/usr/bin/cryptomator, <path>],
+    // argv only, detached, through the existing launcher hook.
+    function test_openVaultPathLaunchesArgv() {
+      var calls = []
+      var svc = makeEnv({
+        settings: { directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }] },
+        launcherOverride: function(argv) { calls.push(argv.slice(0)) }
+      })
+      var res = svc.cryptomator.openVaultPath("/home/alex/vaults/personal.cryptomator")
+      compare(res.ok, true)
+      compare(calls.length, 1)
+      compare(calls[0].length, 2)
+      compare(calls[0][0], "/usr/bin/cryptomator")
+      compare(calls[0][1], "/home/alex/vaults/personal.cryptomator")
+    }
+
+    function test_openVaultPathRefusesWhenBinaryMissing() {
+      var calls = []
+      var svc = makeEnv({
+        binaryPresent: false,
+        settings: { directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }] },
+        launcherOverride: function(argv) { calls.push(argv.slice(0)) }
+      })
+      var res = svc.cryptomator.openVaultPath("/home/alex/v.cryptomator")
+      compare(res.ok, false)
+      compare(res.messageKey, "cryptomator.binaryMissing")
+      compare(calls.length, 0, "nothing launched")
+    }
+
+    // W1: New vault… launches exactly [/usr/bin/cryptomator], no argument.
+    function test_openNewVaultLaunchesNoArgument() {
+      var calls = []
+      var svc = makeEnv({
+        settings: { directories: [] },
+        launcherOverride: function(argv) { calls.push(argv.slice(0)) }
+      })
+      var res = svc.cryptomator.openNewVault()
+      compare(res.ok, true)
+      compare(calls.length, 1)
+      compare(calls[0].length, 1)
+      compare(calls[0][0], "/usr/bin/cryptomator")
+    }
+
+    // W1/A4: a settings file that appears after start still shows its vault
+    // (watched reload), so a vault created in Cryptomator appears later.
+    function test_settingsFileAppearingAfterStartShowsRow() {
+      var svc = makeEnv({}) // no settings file at start
+      compare(svc.cryptomatorInstalled, true)
+      compare(svc.cryptomatorSettingsReason, "", "a missing settings file is not an error")
+      compare(svc.cryptomatorRows.length, 0)
+      Quickshell.fileContents[settingsPath] = JSON.stringify({
+        directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }]
+      })
+      Quickshell.notifyFileChanged(settingsPath)
+      compare(svc.cryptomatorRows.length, 1, "the new vault row appears")
+      compare(svc.cryptomatorRows[0].path, "/home/alex/v1")
     }
   }
 }

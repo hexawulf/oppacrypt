@@ -124,7 +124,7 @@ TestCase {
     var svcOn = makeService({ openFolder: true }, openEntry)
     svcOn.openVault("/home/alex/keys.vc", "keys", "pw", false)
     compare(Quickshell.detachedCalls.length, 1)
-    compare(Quickshell.detachedCalls[0][0], "xdg-open")
+    compare(Quickshell.detachedCalls[0][0], "/usr/bin/xdg-open")
     compare(Quickshell.detachedCalls[0][1], "/home/alex/Oppacrypt/keys")
   }
 }

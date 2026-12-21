@@ -27,6 +27,7 @@ Scope {
     "create",
     "cm-combined",
     "cm-nolock",
+    "cm-empty",
     "cm-label"
   ] : [
     "setup-missing-cli",
@@ -48,6 +49,8 @@ Scope {
     "cm-combined",
     "cm-only",
     "cm-nolock",
+    "cm-empty",
+    "cm-unreadable",
     "cm-setup",
     "cm-label",
     "cm-labels-damaged",
@@ -69,6 +72,8 @@ Scope {
     property var rows: []
     property var cryptomatorRows: []
     property bool cryptomatorPresent: cryptomatorRows.length > 0
+    property bool cryptomatorInstalled: false
+    property string cryptomatorSettingsReason: ""
     property bool cryptomatorLabelsDamaged: false
     property string cryptomatorLabelsError: ""
     property int openCount: {
@@ -82,9 +87,12 @@ Scope {
     property string activeOp: ""
     property string activeTarget: ""
     property bool awaitingPolkit: false
+    property bool pickerAvailable: true
     property var lastResult: null
     property string statusError: ""
     property bool statusTimedOut: false
+    property bool closeOnLockShown: false
+    property bool closeOnLockSaving: false
 
     signal operationFinished(string action, int exitCode, string kind, bool focusPassword)
     signal wipeRequested()
@@ -103,6 +111,7 @@ Scope {
     function showCryptomatorInApp() { return { ok: true, messageKey: "" } }
     function openCryptomatorFolder() { return true }
     function setCryptomatorLabel() { return { ok: true, errorKey: "" } }
+    function setCloseOnLock(on) { closeOnLockShown = on === true; return true }
   }
 
   function fixtureCmRows(variant) {
@@ -195,8 +204,12 @@ Scope {
     fakeService.openVaults = []
     fakeService.rows = []
     fakeService.cryptomatorRows = []
+    fakeService.cryptomatorInstalled = false
+    fakeService.cryptomatorSettingsReason = ""
     fakeService.cryptomatorLabelsDamaged = false
     fakeService.cryptomatorLabelsError = ""
+    fakeService.closeOnLockShown = false
+    fakeService.closeOnLockSaving = false
     panelContent.mode = "list"
     panelContent.selectedIndex = 0
     panelContent.menuRowIndex = -1
@@ -216,6 +229,8 @@ Scope {
       fakeService.openVaults = [{ name: "personal-keys", uid: 1000 }, { name: "adhoc-notes", uid: 1000 }]
       panelContent.selectedIndex = 1
       panelContent.menuRowIndex = 1
+      // The list states show the switch on, the others show it off.
+      fakeService.closeOnLockShown = true
     } else if (name === "password" || name === "password-wrong") {
       fakeService.rows = fixtureRows()
       panelContent.unlockPath = "/home/alex/Documents/archive/work-credentials-2026.vc"
@@ -257,7 +272,16 @@ Scope {
       panelContent.mode = "add"
     } else if (name === "create") {
       panelContent.mode = "create"
+    } else if (name === "cm-empty") {
+      // W1/A1: installed, no vaults, no settings file -> hint + both buttons.
+      fakeService.cryptomatorInstalled = true
+    } else if (name === "cm-unreadable") {
+      // W1: installed, settings unreadable -> sanitized warning + buttons.
+      fakeService.cryptomatorInstalled = true
+      fakeService.cryptomatorSettingsReason = "unreadable settings"
     } else if (name === "cm-combined") {
+      fakeService.cryptomatorInstalled = true
+      fakeService.closeOnLockShown = true
       let baseCfg = [
         { path: "/home/alex/vaults/personal-keys.vc", label: "Personal Keys", readOnly: false },
         { path: "/home/alex/Documents/archive/work-credentials-2026.vc", label: "Work Credentials", readOnly: false }
@@ -275,24 +299,29 @@ Scope {
       panelContent.selectedIndex = 2
       panelContent.menuRowIndex = 3
     } else if (name === "cm-only") {
+      fakeService.cryptomatorInstalled = true
       fakeService.rows = []
       fakeService.cryptomatorRows = fixtureCmRows("all")
       panelContent.selectedIndex = 0
     } else if (name === "cm-nolock") {
+      fakeService.cryptomatorInstalled = true
       fakeService.rows = []
       fakeService.cryptomatorRows = fixtureCmRows("nolock")
       panelContent.selectedIndex = 0
     } else if (name === "cm-setup") {
+      fakeService.cryptomatorInstalled = true
       fakeService.cliFound = false
       fakeService.cliVersion = ""
       fakeService.policyFound = false
       fakeService.cryptomatorRows = fixtureCmRows("combined")
       panelContent.selectedIndex = 0
     } else if (name === "cm-label") {
+      fakeService.cryptomatorInstalled = true
       let cm = fixtureCmRows("combined")
       fakeService.cryptomatorRows = cm
       panelContent.openLabelMode(cm[0])
     } else if (name === "cm-labels-damaged") {
+      fakeService.cryptomatorInstalled = true
       fakeService.cryptomatorRows = fixtureCmRows("damaged")
       fakeService.cryptomatorLabelsDamaged = true
       fakeService.cryptomatorLabelsError = "malformed JSON"

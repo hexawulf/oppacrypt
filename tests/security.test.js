@@ -13,7 +13,8 @@ function shippedQmlFiles() {
     path.join(ROOT, 'Panel.qml'),
     path.join(ROOT, 'Service.qml'),
     path.join(ROOT, 'Job.qml'),
-    path.join(ROOT, 'FileSizeProbe.qml')
+    path.join(ROOT, 'FileSizeProbe.qml'),
+    path.join(ROOT, 'FilePicker.qml')
   ];
   const compDir = path.join(ROOT, 'components');
   for (const name of fs.readdirSync(compDir)) {

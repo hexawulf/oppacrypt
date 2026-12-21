@@ -43,14 +43,14 @@ Item {
         Quickshell.fileErrors = errs
       }
       Quickshell.processHandler = function(argv, stdin) {
-        if (argv[0] === "test" && argv[1] === "-x") return { exitCode: 0 }
+        if (argv[0] === "/usr/bin/test" && argv[1] === "-x") return { exitCode: 0 }
         if (argv[0] === "/usr/bin/stat") {
           var p = argv[argv.length - 1]
           var sizes = o.statSizes || {}
           return { exitCode: 0, stdout: sizes[p] !== undefined ? String(sizes[p]) : "" }
         }
         if (argv[1] === "version") return { exitCode: 127, stdout: "" }
-        if (argv[0] === "sh" && argv[3] === "oppacrypt-save-cm-labels") {
+        if (argv[0] === "/usr/bin/sh" && argv[3] === "oppacrypt-save-cm-labels") {
           if (o.saveExit !== undefined && o.saveExit !== 0) return { exitCode: o.saveExit }
           // Persist into stub fileContents so reloads see the saved payload.
           // The payload travels on stdin since 1.3.0, never in argv.
@@ -121,7 +121,7 @@ Item {
 
       // Verify atomic mode-0600 save command was invoked with expected JSON payload.
       let saveCalls = Quickshell.startedProcesses.filter(function(p) {
-        return p.command[0] === "sh" && p.command[3] === "oppacrypt-save-cm-labels"
+        return p.command[0] === "/usr/bin/sh" && p.command[3] === "oppacrypt-save-cm-labels"
       })
       compare(saveCalls.length, 1)
       verify(saveCalls[0].command[2].indexOf("chmod 0600") !== -1)
@@ -178,26 +178,26 @@ Item {
     }
 
     // W3.2: cryptomator.json is size-probed before the FileView reads it.
+    // GHSA-qj8r-xrhw-x4p7: no FileView reads cryptomator.json; the bounded
+    // reader reads at most MAX_LABELS_BYTES + 1 bytes of it.
     function test_labelsFileReadIsBounded() {
       let huge = '{"version":1,"labels":{}}' + " ".repeat(70000)
-      let bigSizes = {}
-      bigSizes[labelsPath] = 70000
-      let svc = makeService({ labelsContent: huge, statSizes: bigSizes })
+      let svc = makeService({ labelsContent: huge })
       compare(svc.cryptomatorLabelsDamaged, true)
       compare(svc.cryptomatorLabelsError, "file exceeds 64 KiB limit")
-      verify(Quickshell.fileLoads.indexOf(labelsPath) === -1, "the oversized labels file was read in full")
+      verify(Quickshell.boundedReads.indexOf(labelsPath) !== -1, "the labels file was not read through the bounded reader")
+      verify(Quickshell.fileLoads.indexOf(labelsPath) === -1, "the oversized labels file was read by a FileView")
       // No save may run against a file we could not read.
       let before = Quickshell.startedProcesses.length
       compare(svc.setCryptomatorLabel("cm1", "Attempt").ok, false)
       compare(Quickshell.startedProcesses.length, before)
 
-      // Positive control: a small file is probed and read normally.
-      let smallSizes = {}
-      smallSizes[labelsPath] = 40
-      let svc2 = makeService({ labelsContent: '{"version":1,"labels":{"cm1":"Old"}}', statSizes: smallSizes })
+      // Positive control: a small file is read normally, through the reader.
+      let svc2 = makeService({ labelsContent: '{"version":1,"labels":{"cm1":"Old"}}' })
       compare(svc2.cryptomatorLabelsDamaged, false)
       compare(svc2.cryptomatorRows[0].label, "Old")
-      verify(Quickshell.fileLoads.indexOf(labelsPath) !== -1, "the small labels file was not read")
+      verify(Quickshell.boundedReads.indexOf(labelsPath) !== -1, "the small labels file was not read through the bounded reader")
+      verify(Quickshell.fileLoads.indexOf(labelsPath) === -1, "the small labels file was read by a FileView")
     }
   }
 }
