@@ -42,15 +42,6 @@ TestCase {
     return argv.indexOf("close") !== -1 && argv.indexOf("status") === -1
   }
 
-  function findTimer(obj, interval) {
-    var kids = [].concat(obj.data || [], obj.resources || [])
-    for (var i = 0; i < kids.length; i++) {
-      var k = kids[i]
-      if (k && String(k).indexOf("QQmlTimer") === 0 && k.interval === interval) return k
-    }
-    return null
-  }
-
   // LOGIC-001: with the panel open, each status run that ends asks for the
   // next one. When every run hangs, close-on-lock used to wait forever.
   function test_lockClosesWhilePanelOpenAndStatusHangs() {
@@ -99,7 +90,7 @@ TestCase {
     })
     svc.probeEnvironment()
     svc.panelOpen = true
-    var timer = findTimer(svc, 3000)
+    var timer = findChild(svc, "panelRefreshTimer")
     verify(timer !== null, "panel refresh timer not found")
     compare(timer.running, true)
     svc.handleSessionLockedChanged(true)

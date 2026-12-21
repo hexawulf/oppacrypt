@@ -592,8 +592,14 @@ Item {
     _dropExistsRun()
     // A process object per check: a stopped check still reports its exit
     // later, and that report must not answer the next one.
-    // The run makes itself current and starts once it is complete.
-    existsComp.createObject(root, { callback: callback, command: [Model.TEST_BIN, "-e", path] })
+    _startExistsRun(existsComp.createObject(root, { callback: callback, command: [Model.TEST_BIN, "-e", path] }))
+  }
+
+  // Started only once the object is complete, so a run that ends at once can
+  // be destroyed at once.
+  function _startExistsRun(run) {
+    _existsRun = run
+    run.launch()
   }
 
   function _dropExistsRun() {
@@ -601,15 +607,14 @@ Item {
   }
 
   // Its callback is never called, its process is stopped, and a late exit is
-  // ignored. Destroyed on the next turn of the event loop: a run can end
-  // while it is still being created.
+  // ignored.
   function _disposeExistsRun(run) {
     if (!run) return
     if (_existsRun === run) _existsRun = null
     run.callback = null
     run.done = true
     if (run.running) run.running = false
-    Qt.callLater(function() { run.destroy() })
+    run.destroy()
   }
 
   function _existsFinished(run, exitCode) {
@@ -688,6 +693,7 @@ Item {
   // Runs ONLY while panelOpen is true; 0 timers while idle/closed.
   Timer {
     id: panelRefreshTimer
+    objectName: "panelRefreshTimer"
     interval: 3000
     repeat: true
     running: root.panelOpen && root.probed && !root.needsSetup && !root.busy && !root._sessionLocked
@@ -916,10 +922,6 @@ Item {
       property bool done: false
       onFailedToStart: root._existsFinished(existsRun, 127)
       onExited: function(exitCode) { root._existsFinished(existsRun, exitCode) }
-      Component.onCompleted: {
-        root._existsRun = existsRun
-        existsRun.launch()
-      }
     }
   }
 

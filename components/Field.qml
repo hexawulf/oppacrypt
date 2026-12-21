@@ -10,14 +10,14 @@ import qs.Ui
 TextField {
   id: field
   placeholderTextColor: Qt.rgba(foreground.r, foreground.g, foreground.b, 0.7)
-  selectByMouse: !password
+  selectByMouse: !field.password
 
   function _blocked(event) {
-    return password && (event.matches(StandardKey.Copy) || event.matches(StandardKey.Cut)
+    return field.password && (event.matches(StandardKey.Copy) || event.matches(StandardKey.Cut)
       || event.matches(StandardKey.SelectAll))
   }
-  Keys.onShortcutOverride: function(event) { if (_blocked(event)) event.accepted = true }
-  Keys.onPressed: function(event) { if (_blocked(event)) event.accepted = true }
+  Keys.onShortcutOverride: function(event) { if (field._blocked(event)) event.accepted = true }
+  Keys.onPressed: function(event) { if (field._blocked(event)) event.accepted = true }
   // Any selection made another way (keyboard, context menu) is dropped at once.
-  onSelectedTextChanged: if (password && selectedText !== "") deselect()
+  onSelectedTextChanged: if (field.password && field.selectedText !== "") field.deselect()
 }
