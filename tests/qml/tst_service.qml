@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import Quickshell
 import "../.." as Plugin
+import "../../lib/Model.js" as Model
 
 TestCase {
   id: tc
@@ -20,14 +21,17 @@ TestCase {
     return createTemporaryObject(serviceComp, tc, {
       _uidOverride: o.uid !== undefined ? o.uid : 1000,
       _autoInit: false,
-      _runDirOverride: "/nonexistent"
+      _runDirOverride: "/nonexistent",
+      settings: o.settings || {}
     })
   }
 
   function makeReadyHandler(extra) {
     return function(argv, stdin, proc) {
       if (argv[1] === "version") return { exitCode: 0, stdout: "oppacrypt-cli 0.6.2\n" }
-      if (argv[1] === "status") {
+      // The status command is wrapped (timeout(1) + bash + head cap), so the
+      // subcommand is somewhere in the argv, not at a fixed index.
+      if (argv.indexOf("status") !== -1) {
         if (extra && extra.statusJson !== undefined) {
           return { exitCode: extra.statusExit || 0, stdout: extra.statusJson, stderr: extra.statusErr || "" }
         }
@@ -93,7 +97,12 @@ TestCase {
     var addRes = svc.addVault("/home/alex/vaults/a.vc", "A", false)
     compare(addRes.ok, false)
     compare(svc.removeVault("/home/alex/vaults/a.vc"), false)
-    compare(Quickshell.startedProcesses.length, 0)
+    // No save may run against a damaged list. (The read-only size probe may
+    // run; what must never appear is a save process.)
+    var saves = Quickshell.startedProcesses.filter(function(p) {
+      return p.command.indexOf("oppacrypt-save") !== -1
+    })
+    compare(saves.length, 0, "a save process ran against a damaged vaults.json")
 
     // Oversized JSON (> 64 KiB)
     var huge = '{"version":1,"vaults":[]}' + " ".repeat(70000)
@@ -194,5 +203,127 @@ TestCase {
     pendingProc.finish(0, "", "")
     compare(svc.busy, false)
     compare(svc.awaitingPolkit, false)
+  }
+
+  // W3.1: a status CLI that never exits must be stopped after the timeout, the
+  // error must be shown, and close-on-lock must go on with the last known state.
+  function test_statusTimeoutLetsCloseOnLockContinue() {
+    var closed = []
+    var statusCalls = 0
+    var hungProc = null
+    var svc = createService({
+      files: { "/usr/local/share/polkit-1/actions/dev.0xwulf.oppacrypt.policy": "dev.0xwulf.oppacrypt.open" },
+      settings: { closeOnLock: true },
+      handler: function(argv, stdin, proc) {
+        if (argv[1] === "version") return { exitCode: 0, stdout: "oppacrypt-cli 0.6.2\n" }
+        if (argv.indexOf("status") !== -1) {
+          statusCalls += 1
+          if (statusCalls === 1) {
+            return { exitCode: 0, stdout: JSON.stringify({ schema: 1, version: "0.6.2",
+              open: [{ name: "a", vault: "/home/alex/a.vc", mountpoint: "/m/a", mapping: "m", fs: "exfat", read_only: false, uid: 1000 }],
+              vaults: [] }) }
+          }
+          hungProc = proc
+          return { async: true } // never exits on its own
+        }
+        if (argv[0] === "pkexec") { closed.push(argv[argv.length - 1]); return { exitCode: 0 } }
+        return { exitCode: 0, stdout: "" }
+      }
+    })
+    svc._statusTimeoutMsOverride = 60
+    svc.probeEnvironment()
+    compare(svc.openCount, 1)
+    compare(svc.statusTimedOut, false)
+
+    var notes = []
+    svc.notificationRequested.connect(function() { notes.push(svc.takeLockNotice() + "|" + svc.takeLockCheckFailed()) })
+    // Lock while the second status hangs: the wait must end at the timeout.
+    svc.handleSessionLockedChanged(true)
+    compare(svc.refreshing, true)
+    tryCompare(svc, "statusTimedOut", true, 3000)
+    compare(svc.refreshing, false)
+    verify(svc.statusError !== "")
+    // Close-on-lock continued with the last known state and said the check failed.
+    compare(closed, ["a"])
+    compare(notes.length, 1)
+    compare(notes[0], "|true")
+    verify(hungProc !== null)
+    verify(hungProc.signals.indexOf(15) !== -1, "the hung status process was not signalled")
+  }
+
+  // W3.1: exit 124/137 from the timeout(1) wrapper maps to the timeout error.
+  function test_statusWrapperExitCodesMapToTimeout() {
+    var svc = createService({
+      files: { "/usr/local/share/polkit-1/actions/dev.0xwulf.oppacrypt.policy": "dev.0xwulf.oppacrypt.open" },
+      handler: makeReadyHandler({ statusExit: 124, statusJson: "", statusErr: "" })
+    })
+    svc.probeEnvironment()
+    compare(svc.statusTimedOut, true)
+    verify(svc.statusError !== "")
+  }
+
+  // W3.2: status output over the limit is rejected; the wrapper caps the read
+  // at MAX_STATUS_BYTES + 1 (asserted on the argv) and the service re-checks
+  // the collected length before parsing.
+  function test_statusOutputReadIsBounded() {
+    var seenArgv = null
+    var huge = '{"schema":1,"version":"0.6.2","open":[],"vaults":[]}' + " ".repeat(300000)
+    var svc = createService({
+      files: { "/usr/local/share/polkit-1/actions/dev.0xwulf.oppacrypt.policy": "dev.0xwulf.oppacrypt.open" },
+      handler: function(argv, stdin, proc) {
+        if (argv[1] === "version") return { exitCode: 0, stdout: "oppacrypt-cli 0.6.2\n" }
+        if (argv.indexOf("status") !== -1) { seenArgv = argv.slice(0); return { exitCode: 0, stdout: huge } }
+        return { exitCode: 0, stdout: "" }
+      }
+    })
+    svc.probeEnvironment()
+    verify(seenArgv !== null)
+    compare(seenArgv[0], "/usr/bin/timeout")
+    verify(seenArgv.indexOf("/usr/bin/bash") !== -1)
+    var script = seenArgv[seenArgv.indexOf("-c") + 1]
+    verify(script.indexOf("/usr/bin/head -c " + (Model.MAX_STATUS_BYTES + 1)) !== -1, "stdout cap missing from the wrapper script")
+    verify(script.indexOf("pipefail") !== -1, "pipefail missing from the wrapper script")
+    compare(svc.statusTimedOut, false)
+    verify(svc.statusError.indexOf("256 KiB") !== -1, "oversized status output was not rejected: " + svc.statusError)
+    compare(svc.openVaults.length, 0)
+  }
+
+  // W3.2: vaults.json is size-probed before the FileView reads it; a file over
+  // the limit is never read in full.
+  function test_vaultsJsonReadIsBounded() {
+    var configPath = "/home/alex/.config/oppacrypt/vaults.json"
+    var huge = '{"version":1,"vaults":[]}' + " ".repeat(70000)
+    var files = {}
+    files[configPath] = huge
+    var statArgv = null
+    var svc = createService({
+      files: files,
+      handler: function(argv, stdin, proc) {
+        if (argv[0] === "/usr/bin/stat") { statArgv = argv.slice(0); return { exitCode: 0, stdout: "70000\n" } }
+        return { exitCode: 0, stdout: "" }
+      }
+    })
+    svc.loadVaultsConfig()
+    compare(svc.vaultsFileDamaged, true)
+    compare(svc.vaultsFileError, "file exceeds 64 KiB limit")
+    verify(statArgv !== null, "no size probe ran before the load")
+    compare(statArgv, ["/usr/bin/stat", "-c", "%s", configPath])
+    verify(Quickshell.fileLoads.indexOf(configPath) === -1, "the oversized file was read in full")
+    compare(svc.saveVaultsConfig([]), false)
+
+    // Positive control: a small file is probed and then read normally.
+    var smallFiles = {}
+    smallFiles[configPath] = '{"version":1,"vaults":[{"path":"/home/alex/a.vc","label":"A","readOnly":false}]}'
+    var svc2 = createService({
+      files: smallFiles,
+      handler: function(argv, stdin, proc) {
+        if (argv[0] === "/usr/bin/stat") return { exitCode: 0, stdout: "90\n" }
+        return { exitCode: 0, stdout: "" }
+      }
+    })
+    svc2.loadVaultsConfig()
+    compare(svc2.vaultsFileDamaged, false)
+    compare(svc2.configuredVaults.length, 1)
+    verify(Quickshell.fileLoads.indexOf(configPath) !== -1, "the small file was not read")
   }
 }

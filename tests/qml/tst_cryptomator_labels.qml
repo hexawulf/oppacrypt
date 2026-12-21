@@ -42,13 +42,19 @@ Item {
         errs[labelsPath] = o.labelsError
         Quickshell.fileErrors = errs
       }
-      Quickshell.processHandler = function(argv) {
+      Quickshell.processHandler = function(argv, stdin) {
         if (argv[0] === "test" && argv[1] === "-x") return { exitCode: 0 }
+        if (argv[0] === "/usr/bin/stat") {
+          var p = argv[argv.length - 1]
+          var sizes = o.statSizes || {}
+          return { exitCode: 0, stdout: sizes[p] !== undefined ? String(sizes[p]) : "" }
+        }
         if (argv[1] === "version") return { exitCode: 127, stdout: "" }
         if (argv[0] === "sh" && argv[3] === "oppacrypt-save-cm-labels") {
           if (o.saveExit !== undefined && o.saveExit !== 0) return { exitCode: o.saveExit }
           // Persist into stub fileContents so reloads see the saved payload.
-          Quickshell.fileContents[labelsPath] = argv[6]
+          // The payload travels on stdin since 1.3.0, never in argv.
+          Quickshell.fileContents[labelsPath] = stdin
           return { exitCode: 0 }
         }
         return { exitCode: 0, stdout: "" }
@@ -119,7 +125,11 @@ Item {
       })
       compare(saveCalls.length, 1)
       verify(saveCalls[0].command[2].indexOf("chmod 0600") !== -1)
-      let saved = JSON.parse(saveCalls[0].command[6])
+      // W3.3: mktemp temp name, and the payload on stdin, never in argv.
+      verify(saveCalls[0].command[2].indexOf("mktemp") !== -1, "mktemp missing from the save script")
+      verify(saveCalls[0].command[2].indexOf(".tmp.$$") === -1, "predictable temp name left in the save script")
+      verify(saveCalls[0].command.join(" ").indexOf("2026 Taxes") === -1, "label payload leaked into argv")
+      let saved = JSON.parse(saveCalls[0].stdin)
       compare(saved.version, 1)
       compare(saved.labels.cm1, "2026 Taxes")
 
@@ -165,6 +175,29 @@ Item {
       // On exit 1, backend reloads from disk (missing -> empty labels) and reports saveFailed.
       compare(svc.cryptomatorRows[0].label, "TaxDocs")
       compare(svc.lastResult.messageKey, "cryptomator.labelsSaveFailed")
+    }
+
+    // W3.2: cryptomator.json is size-probed before the FileView reads it.
+    function test_labelsFileReadIsBounded() {
+      let huge = '{"version":1,"labels":{}}' + " ".repeat(70000)
+      let bigSizes = {}
+      bigSizes[labelsPath] = 70000
+      let svc = makeService({ labelsContent: huge, statSizes: bigSizes })
+      compare(svc.cryptomatorLabelsDamaged, true)
+      compare(svc.cryptomatorLabelsError, "file exceeds 64 KiB limit")
+      verify(Quickshell.fileLoads.indexOf(labelsPath) === -1, "the oversized labels file was read in full")
+      // No save may run against a file we could not read.
+      let before = Quickshell.startedProcesses.length
+      compare(svc.setCryptomatorLabel("cm1", "Attempt").ok, false)
+      compare(Quickshell.startedProcesses.length, before)
+
+      // Positive control: a small file is probed and read normally.
+      let smallSizes = {}
+      smallSizes[labelsPath] = 40
+      let svc2 = makeService({ labelsContent: '{"version":1,"labels":{"cm1":"Old"}}', statSizes: smallSizes })
+      compare(svc2.cryptomatorLabelsDamaged, false)
+      compare(svc2.cryptomatorRows[0].label, "Old")
+      verify(Quickshell.fileLoads.indexOf(labelsPath) !== -1, "the small labels file was not read")
     }
   }
 }

@@ -62,6 +62,7 @@
   "result.other": "操作失敗：%1",
   "result.busyOp": "另一個保險庫操作正在執行中。",
   "result.statusFailed": "無法讀取保險庫狀態，此清單可能不是最新的：%1",
+  "result.statusTimeout": "狀態檢查時間過長已中止，因此此清單可能已過期。",
   "add.title": "新增現有保險庫",
   "add.pathLabel": "保險庫檔案路徑（含檔名）",
   "add.pathPlaceholder": "/home/alex/vaults/keys.vc",

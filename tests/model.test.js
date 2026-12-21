@@ -208,6 +208,35 @@ test('argv builders enforce polkit argv1 contract and validate inputs', () => {
   assert.deepEqual(Model.buildStatusArgv(null), ['/usr/local/bin/oppacrypt-cli', 'status', '--json']);
 });
 
+test('buildStatusCmdArgv wraps status in timeout(1) + bash + head cap, argv array only', () => {
+  const argv = Model.buildStatusCmdArgv(['/home/alex/a.vc'], '/usr/local/bin/oppacrypt-cli');
+  // Outermost is timeout(1): it forwards signals to the whole process group and
+  // kills the group on expiry, so a hung CLI never orphans a process.
+  assert.equal(argv[0], '/usr/bin/timeout');
+  assert.deepEqual(argv.slice(1, 6), ['-s', 'TERM', '-k', '5', '15']);
+  assert.equal(argv[6], '/usr/bin/bash');
+  assert.equal(argv[7], '-c');
+  const script = argv[8];
+  // The read itself is bounded: head caps stdout at MAX_STATUS_BYTES + 1 and
+  // stderr at the small error-detail cap. pipefail keeps the CLI's exit code.
+  assert.ok(script.includes('set -o pipefail'), 'pipefail missing');
+  assert.ok(script.includes('/usr/bin/head -c ' + (Model.MAX_STATUS_BYTES + 1)), 'stdout cap missing');
+  assert.ok(script.includes('/usr/bin/head -c ' + Model.STATUS_STDERR_CAP_BYTES), 'stderr cap missing');
+  // No untrusted data is interpolated into the script string; paths travel as
+  // positional parameters after it.
+  assert.ok(!script.includes('/home/alex'), 'untrusted path leaked into the script string');
+  assert.equal(argv[9], 'oppacrypt-status');
+  assert.deepEqual(argv.slice(10), ['/usr/local/bin/oppacrypt-cli', 'status', '--json', '/home/alex/a.vc']);
+
+  // Default deadline is STATUS_TIMEOUT_MS; a custom one shifts the backstop.
+  const def = Model.buildStatusCmdArgv([], '/usr/local/bin/oppacrypt-cli');
+  assert.equal(def[5], String(Math.ceil(Model.STATUS_TIMEOUT_MS / 1000) + 5));
+  const custom = Model.buildStatusCmdArgv([], '/usr/local/bin/oppacrypt-cli', 60000);
+  assert.equal(custom[5], '65');
+  const tiny = Model.buildStatusCmdArgv([], '/usr/local/bin/oppacrypt-cli', 1);
+  assert.equal(tiny[5], '6');
+});
+
 test('mapExitCode handles 0, 3, 4, 126, 127 and generic errors', () => {
   assert.equal(Model.mapExitCode('open', 0, '').kind, 'ok');
   const wrong = Model.mapExitCode('open', 3, 'wrong password');

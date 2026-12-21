@@ -63,6 +63,7 @@
   "result.other": "Vorgang fehlgeschlagen: %1",
   "result.busyOp": "Ein anderer Tresor-Vorgang läuft bereits.",
   "result.statusFailed": "Der Tresorstatus konnte nicht gelesen werden, die Liste ist eventuell veraltet: %1",
+  "result.statusTimeout": "Die Statusabfrage dauerte zu lange und wurde abgebrochen, daher kann diese Liste veraltet sein.",
   "add.title": "Vorhandenen Tresor hinzufügen",
   "add.pathLabel": "Pfad zur Tresordatei, mit Dateiname",
   "add.pathPlaceholder": "/home/alex/vaults/keys.vc",

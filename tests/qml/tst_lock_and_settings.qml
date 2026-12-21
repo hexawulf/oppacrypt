@@ -19,7 +19,7 @@ TestCase {
     }
     Quickshell.processHandler = function(argv, stdin, proc) {
       if (argv[1] === "version") return { exitCode: 0, stdout: "oppacrypt-cli 0.6.2\n" }
-      if (argv[1] === "status") {
+      if (argv.indexOf("status") !== -1) {
         return {
           exitCode: 0,
           stdout: JSON.stringify({
