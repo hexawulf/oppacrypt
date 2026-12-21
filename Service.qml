@@ -101,6 +101,9 @@ Item {
   // while unavailable. _portalAvailableOverride is a test hook (0/1).
   property bool portalFileChooserAvailable: false
   property int _portalAvailableOverride: -1
+  property int _pickerWatchdogMsOverride: 0
+  property bool _pickerWatchdogProbe: false
+  readonly property int _effectivePickerWatchdogMs: _pickerWatchdogMsOverride > 0 ? _pickerWatchdogMsOverride : 5000
   readonly property bool pickerAvailable: _portalAvailableOverride >= 0
     ? _portalAvailableOverride === 1 : portalFileChooserAvailable
 
@@ -711,8 +714,8 @@ function pickFile(purpose, startPath) {
 // folder: absolute folder path, or "" to use $HOME.
 function _pickerOpenWithFolder(purpose, name, folder) {
   var home = Quickshell.env("HOME")
-  var homeUrl = home !== "" && home.charAt(0) === "/" ? "file://" + home : ""
-  var currentFolder = folder !== "" ? "file://" + folder : homeUrl
+  var homeUrl = home !== "" && home.charAt(0) === "/" ? _pathToFileUrl(home) : ""
+  var currentFolder = folder !== "" ? _pathToFileUrl(folder) : homeUrl
   var texts = pickerTexts || {}
   var config
   if (purpose === "create") {
@@ -721,7 +724,7 @@ function _pickerOpenWithFolder(purpose, name, folder) {
       nameFilters: [texts.vault || "VeraCrypt-compatible vault (*.vc)"],
       defaultSuffix: "vc",
       currentFolder: currentFolder,
-      selectedFile: name !== "" && currentFolder !== "" ? currentFolder + "/" + name : ""
+      selectedFile: name !== "" && currentFolder !== "" ? currentFolder + "/" + encodeURIComponent(name) : ""
     }
   } else if (purpose === "cryptomator") {
     config = {
@@ -766,6 +769,12 @@ function _pickerOpenWithFolder(purpose, name, folder) {
   }
   pickerOpen = true
   filePicker.open(purpose, config)
+}
+
+// A local absolute path as a file:// URL, percent-encoded per segment, so
+// spaces, '#', '%', '?' and non-ASCII in a typed path cannot corrupt the URL.
+function _pathToFileUrl(p) {
+  return "file://" + String(p).split("/").map(function(seg) { return encodeURIComponent(seg) }).join("/")
 }
 
 // Converts the dialog's URL and reports the result. Empty URL means cancel.
@@ -833,6 +842,10 @@ function checkPathExists(path, callback) {
     // Always wipe every password on lock. Unlocking only cancels a close that
     // has not started, so it cannot hit a vault opened after the lock.
     if (nowLocked) {
+      // A pick in flight cannot be answered reliably after the lock (the
+      // portal window may be gone); cancel it so pickerOpen cannot stay true
+      // and yield every panel forever.
+      if (pickerOpen || _pickerBusy) _pickerFinish(_pickerPurpose, "")
       clearTransientState()
       wipeRequested()
       if (closeOnLock) {
@@ -989,11 +1002,42 @@ function checkPathExists(path, callback) {
   Job {
     id: portalProbe
     stdout: StdioCollector { id: portalProbeOut; waitForEnd: true }
-    onFailedToStart: root.portalFileChooserAvailable = false
+    onFailedToStart: {
+      root.portalFileChooserAvailable = false
+      if (root._pickerWatchdogProbe) {
+        root._pickerWatchdogProbe = false
+        if (root.pickerOpen) root._pickerFinish(root._pickerPurpose, "")
+      }
+    }
     onExited: function(exitCode) {
       var out = String(portalProbeOut.text || "").trim()
       var m = /(\d+)\s*$/.exec(out)
-      root.portalFileChooserAvailable = exitCode === 0 && m !== null && parseInt(m[1], 10) >= 1
+      var avail = exitCode === 0 && m !== null && parseInt(m[1], 10) >= 1
+      root.portalFileChooserAvailable = avail
+      if (root._pickerWatchdogProbe) {
+        root._pickerWatchdogProbe = false
+        // The portal vanished while a pick was in flight: the FileDialog
+        // never resolves, so cancel the pick instead of yielding forever.
+        if (!avail && root.pickerOpen) root._pickerFinish(root._pickerPurpose, "")
+      }
+    }
+  }
+
+  // Watchdog while a pick is in flight: re-probe the portal; if it is gone,
+  // cancel the pick. Runs only while the picker is open — never while idle.
+  Timer {
+    id: pickerWatchdog
+    interval: root._effectivePickerWatchdogMs
+    repeat: true
+    running: root.pickerOpen
+    onTriggered: {
+      if (root._portalAvailableOverride >= 0) {
+        if (root._portalAvailableOverride === 0 && root.pickerOpen)
+          root._pickerFinish(root._pickerPurpose, "")
+        return
+      }
+      root._pickerWatchdogProbe = true
+      root.probePortalFileChooser()
     }
   }
 

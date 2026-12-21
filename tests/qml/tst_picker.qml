@@ -303,5 +303,103 @@ Item {
       compare(calls, 1, "override hook still runs")
       compare(findChild(view, "addPathInput").text, "/home/alex/vaults/x.vc")
     }
+
+    // REVIEW D1: in list mode PanelKeyCatcher swallows Tab, so the Cryptomator
+    // buttons need letter shortcuts (the list-mode nav model is shortcuts).
+    function test_cmButtonsReachableByKeyboardShortcuts() {
+      var purposes = []
+      var svc = makeService({ override: function(purpose, config) {
+        purposes.push(purpose)
+        return { hold: true }
+      } })
+      svc._portalAvailableOverride = 1
+      var view = makeView(svc)
+      compare(view.cmInstalled, true, "fake cryptomator binary found")
+      // "o" asks the picker for a Cryptomator vault (Open vault…).
+      view.handleListKey("o")
+      compare(purposes.length, 1, "o must request the picker")
+      compare(purposes[0], "cryptomator")
+      compare(svc.pickerOpen, true)
+      svc._pickerResolve("")
+      // "N" launches Cryptomator with no argument and closes the panel.
+      var closed = 0
+      view.closePanelRequested.connect(function() { closed++ })
+      var before = Quickshell.detachedCalls.length
+      view.handleListKey("N")
+      compare(closed, 1, "New vault… closes the panel so Cryptomator gets the keyboard")
+      compare(Quickshell.detachedCalls.length, before + 1, "one detached launch")
+      var argv = Quickshell.detachedCalls[Quickshell.detachedCalls.length - 1]
+      compare(argv.length, 1, "launched with no argument: " + JSON.stringify(argv))
+      // Shortcuts are inert while busy.
+      svc.busy = true
+      view.handleListKey("o")
+      compare(purposes.length, 1, "no pick while busy")
+      svc.busy = false
+    }
+
+    // REVIEW D2a: screen lock while a pick is in flight must cancel the pick,
+    // otherwise pickerOpen stays true and every panel stays yielded forever.
+    function test_lockCancelsPendingPick() {
+      var svc = makeService({ override: function(purpose, config) { return { hold: true } } })
+      svc._portalAvailableOverride = 1
+      var picked = []
+      svc.filePicked.connect(function(purpose, path, errorKey) {
+        picked.push([purpose, path, errorKey])
+      })
+      compare(svc.pickFile("add", ""), true)
+      compare(svc.pickerOpen, true)
+      svc.handleSessionLockedChanged(true)
+      compare(svc.pickerOpen, false, "lock must cancel the pending pick")
+      compare(picked.length, 1)
+      compare(picked[0][1], "", "cancel: no path")
+      compare(picked[0][2], "", "cancel: no error")
+      svc.handleSessionLockedChanged(false)
+      compare(svc.pickFile("add", ""), true, "picking works again after unlock")
+    }
+
+    // REVIEW D2b: if the portal vanishes while a pick is in flight (crash,
+    // killed on lock), the FileDialog never resolves; a watchdog that runs
+    // only while the picker is open must cancel the pick.
+    function test_watchdogCancelsPickWhenPortalVanishes() {
+      var svc = makeService({ override: function(purpose, config) { return { hold: true } } })
+      svc._portalAvailableOverride = 1
+      svc._pickerWatchdogMsOverride = 50
+      compare(svc.pickFile("add", ""), true)
+      compare(svc.pickerOpen, true)
+      svc._portalAvailableOverride = 0 // portal gone
+      tryVerify(function() { return !svc.pickerOpen }, 5000,
+        "watchdog must cancel the pick when the portal is gone")
+      compare(svc.pickerOpen, false)
+      // With the portal present the watchdog leaves the pick alone.
+      svc._portalAvailableOverride = 1
+      compare(svc.pickFile("add", ""), true)
+      wait(300)
+      compare(svc.pickerOpen, true, "watchdog must not cancel a healthy pick")
+      svc._pickerResolve("")
+      compare(svc.pickerOpen, false)
+    }
+
+    // REVIEW D4: the dialog's start folder / proposed name are file URLs; a
+    // typed path with spaces, '#', '%' or '?' must be percent-encoded or the
+    // URL is wrong (and Qt warns "cannot set selected file").
+    function test_startFolderAndNameArePercentEncoded() {
+      var configs = []
+      var svc = makeService({
+        override: function(purpose, config) { configs.push(config); return { hold: true } },
+        statSizes: { "/home/alex/wei rd#100%dir?": 4096 }
+      })
+      svc._portalAvailableOverride = 1
+      svc.pickFile("add", "/home/alex/wei rd#100%dir?/my vault.vc")
+      tryVerify(function() { return configs.length === 1 }, 5000)
+      compare(configs[0].currentFolder, "file:///home/alex/wei%20rd%23100%25dir%3F",
+        "start folder must be percent-encoded")
+      svc._pickerResolve("")
+      svc.pickFile("create", "/home/alex/wei rd#100%dir?/new vault.vc")
+      tryVerify(function() { return configs.length === 2 }, 5000)
+      compare(configs[1].currentFolder, "file:///home/alex/wei%20rd%23100%25dir%3F")
+      compare(configs[1].selectedFile, "file:///home/alex/wei%20rd%23100%25dir%3F/new%20vault.vc",
+        "proposed name must be percent-encoded")
+      svc._pickerResolve("")
+    }
   }
 }
