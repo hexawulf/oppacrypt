@@ -191,6 +191,7 @@ Scope {
     fakeService.awaitingPolkit = false
     fakeService.lastResult = null
     fakeService.statusError = ""
+    fakeService.statusTimedOut = false
     fakeService.openVaults = []
     fakeService.rows = []
     fakeService.cryptomatorRows = []
