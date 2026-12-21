@@ -149,6 +149,11 @@ Item {
 
   onPanelOpenChanged: {
     if (panelOpen) {
+      // The portal can start after the shell (login race): while it is not
+      // known to be there, each panel open asks again, so a failed start
+      // probe cannot hide Browse… for the whole session. One-shot, only on
+      // open, never while idle.
+      if (!portalFileChooserAvailable && _portalAvailableOverride < 0) probePortalFileChooser()
       probeAndRefresh()
     } else {
       clearTransientState()

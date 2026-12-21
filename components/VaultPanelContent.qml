@@ -296,8 +296,10 @@ Item {
     if (!root.needsSetup && text === "a") root.openAddMode()
     else if (!root.needsSetup && text === "n") root.openCreateMode()
     else if (text === "r" && (!root.needsSetup || root.hasCryptomator) && root.service) root.service.probeAndRefresh()
-    else if (!root.needsSetup && root.cmInstalled && text === "o" && root.service && root.service.pickerAvailable) root.pickFile("cryptomator", "")
-    else if (!root.needsSetup && root.cmInstalled && text === "N") root.newCryptomatorVault()
+    // The Cryptomator section also shows under the setup card, so its
+    // shortcuts do not depend on the Oppacrypt CLI being set up.
+    else if (root.cmInstalled && text === "o" && root.service && root.service.pickerAvailable) root.pickFile("cryptomator", "")
+    else if (root.cmInstalled && text === "N") root.newCryptomatorVault()
   }
 
   ColumnLayout {

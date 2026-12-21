@@ -44,10 +44,29 @@ TestCase {
     }
   }
 
+  // Every Timer in the service tree (the service, its backends and probes).
+  function collectTimers(obj, out, seen) {
+    if (!obj || seen.indexOf(obj) !== -1) return
+    seen.push(obj)
+    if (String(obj).indexOf("QQmlTimer") === 0) out.push(obj)
+    var kids = obj.data || obj.resources || []
+    for (var i = 0; i < kids.length; i++) collectTimers(kids[i], out, seen)
+  }
+
   function test_idleStartsNoProcesses() {
     var svc = createService({ handler: makeReadyHandler() })
     compare(svc.panelOpen, false)
     compare(Quickshell.startedProcesses.length, 0)
+    // AUDIT: also no running timer (the review planted an always-on timer
+    // that only the e2e idle check caught).
+    var timers = []
+    collectTimers(svc, timers, [])
+    verify(timers.length >= 3, "timer walk must see the service timers, saw " + timers.length)
+    var running = []
+    for (var i = 0; i < timers.length; i++) {
+      if (timers[i].running) running.push(String(timers[i]) + " interval=" + timers[i].interval)
+    }
+    compare(running.length, 0, "timers running while idle: " + running.join(", "))
   }
 
   function test_probeSetupStates() {
