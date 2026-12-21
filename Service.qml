@@ -1002,29 +1002,36 @@ function checkPathExists(path, callback) {
   Job {
     id: portalProbe
     stdout: StdioCollector { id: portalProbeOut; waitForEnd: true }
+    onFailedToStart: root.portalFileChooserAvailable = false
+    onExited: function(exitCode) {
+      var out = String(portalProbeOut.text || "").trim()
+      var m = /(\d+)\s*$/.exec(out)
+      root.portalFileChooserAvailable = exitCode === 0 && m !== null && parseInt(m[1], 10) >= 1
+    }
+  }
+
+  // Watchdog while a pick is in flight. GetNameOwner (unlike get-property) does
+  // NOT D-Bus-activate the portal, so a dead portal is detected as dead instead
+  // of being restarted by the probe itself (proven in
+  // evidence/review-probe-getnameowner.log). If the portal process is gone,
+  // the FileDialog never resolves — cancel the pick. Runs only while the
+  // picker is open — never while idle.
+  Job {
+    id: portalOwnerProbe
     onFailedToStart: {
-      root.portalFileChooserAvailable = false
       if (root._pickerWatchdogProbe) {
         root._pickerWatchdogProbe = false
         if (root.pickerOpen) root._pickerFinish(root._pickerPurpose, "")
       }
     }
     onExited: function(exitCode) {
-      var out = String(portalProbeOut.text || "").trim()
-      var m = /(\d+)\s*$/.exec(out)
-      var avail = exitCode === 0 && m !== null && parseInt(m[1], 10) >= 1
-      root.portalFileChooserAvailable = avail
       if (root._pickerWatchdogProbe) {
         root._pickerWatchdogProbe = false
-        // The portal vanished while a pick was in flight: the FileDialog
-        // never resolves, so cancel the pick instead of yielding forever.
-        if (!avail && root.pickerOpen) root._pickerFinish(root._pickerPurpose, "")
+        if (exitCode !== 0 && root.pickerOpen) root._pickerFinish(root._pickerPurpose, "")
       }
     }
   }
 
-  // Watchdog while a pick is in flight: re-probe the portal; if it is gone,
-  // cancel the pick. Runs only while the picker is open — never while idle.
   Timer {
     id: pickerWatchdog
     interval: root._effectivePickerWatchdogMs
@@ -1036,8 +1043,12 @@ function checkPathExists(path, callback) {
           root._pickerFinish(root._pickerPurpose, "")
         return
       }
+      if (portalOwnerProbe.running) return
       root._pickerWatchdogProbe = true
-      root.probePortalFileChooser()
+      portalOwnerProbe.command = ["/usr/bin/busctl", "--user", "--no-pager", "call",
+        "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+        "GetNameOwner", "s", "org.freedesktop.portal.Desktop"]
+      portalOwnerProbe.launch()
     }
   }
 
