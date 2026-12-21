@@ -6,6 +6,25 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-21
+
+A hardening release. No new features; nothing to set up again.
+
+### Security
+- The status check that runs when the panel opens and before vaults close on
+  screen lock is now bounded. It is stopped after 10 seconds (and killed with
+  everything it started if it ignores the stop), its output is capped at
+  256 KiB and its error output at 4 KiB, and the panel shows a timeout error.
+  Closing vaults on screen lock goes on with the last known state instead of
+  waiting.
+- `vaults.json`, `cryptomator.json` and Cryptomator's `settings.json` are
+  size-checked before they are read, also when they change while the shell
+  runs. An oversized file is reported as damaged, never read in full and
+  never overwritten.
+- Saves use a temporary file with an unpredictable name in the same folder,
+  removed on failure, and the Cryptomator labels are passed to the save on
+  stdin instead of the command line.
+
 ## [1.2.0] - 2026-12-20
 
 The first version that works on a real Omarchy desktop. It needs `oppacrypt-cli`

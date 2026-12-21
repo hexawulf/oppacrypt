@@ -4,7 +4,8 @@
 
 | Version | Supported |
 | --- | --- |
-| 1.0.x | :white_check_mark: |
+| 1.2.x | :white_check_mark: |
+| < 1.2 | :x: |
 
 ## Reporting a Vulnerability
 
@@ -24,7 +25,7 @@ Oppacrypt runs inside Omarchy's unprivileged desktop shell (`omarchy-shell`). Pr
 - **Secret exposure via process listings or IPC:** Oppacrypt vault passwords are piped exclusively on `stdin` (`--password-fd 0`), never placed in argv, environment variables, `vaults.json`, `cryptomator.json`, logs, notifications, clipboard, or IPC. No IPC method accepts a password or triggers `open`, `unlock`, or `create`.
 - **Untrusted text / markup injection:** all dynamic strings (vault labels, Cryptomator display names, file paths, CLI `stderr`) are stripped of ASCII control characters and Unicode bidirectional overrides, displayed with `Text.PlainText`, and HTML-escaped before reaching Omarchy tooltips or notifications.
 - **Passwords left in a form:** typed Oppacrypt passwords are wiped from every field when the panel closes and when the screen locks, also before they were submitted.
-- **Config and status bounds:** `vaults.json` and `cryptomator.json` are written atomically with mode `0600`, validated against strict size and key limits (64 KiB, 64 entries, 64-character labels, known keys only), and never overwritten when damaged or unreadable. `status --json` and Cryptomator's `settings.json` are capped at 256 KiB and validated field by field.
+- **Config and status bounds:** `vaults.json` and `cryptomator.json` are written atomically (temporary file with an unpredictable name in the same directory, mode `0600`, rename) with the labels payload passed on stdin, never in argv; they are validated against strict size and key limits (64 KiB, 64 entries, 64-character labels, known keys only), and never overwritten when damaged or unreadable. Every read, including watched reloads, first stats the file and refuses to read it when it exceeds the size cap. `status --json` output is capped at 256 KiB (stderr at 4 KiB) and Cryptomator's `settings.json` at 256 KiB, both validated field by field. A status check that runs longer than 10 seconds is reported as an error and stopped: `TERM` to its process group, then `KILL` after 5 seconds; closing vaults on screen lock goes on with the last known state.
 
 ### Cryptomator integration boundary
 
