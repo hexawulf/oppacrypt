@@ -69,7 +69,7 @@ Item {
   }
 
   // Asks the service-owned picker for a path. The translated filter labels are
-// pushed here because the service runs without qs.Commons.
+  // pushed here because the service runs without qs.Commons.
   function pickFile(purpose, startPath) {
     if (!root.service || typeof root.service.pickFile !== "function") return
     root.service.pickerTexts = {

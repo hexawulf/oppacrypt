@@ -690,132 +690,132 @@ Item {
 
   // --- System file picker (W2) ---------------------------------------------
 
-// Opens the one system picker for purpose "add" | "create" | "cryptomator".
-// startPath is the path currently typed in the form; its folder becomes the
-// dialog's start folder when it exists, otherwise $HOME is used. Only one
-// picker at a time: a second request while one is open or pending is ignored.
-// Returns true when the request was accepted.
-function pickFile(purpose, startPath) {
-  if (_pickerBusy) return false
-  if (purpose !== "add" && purpose !== "create" && purpose !== "cryptomator") return false
-  var sp = String(startPath === undefined || startPath === null ? "" : startPath)
-  _pickerPurpose = purpose
-  _pickerBusy = true
-  var slash = sp.lastIndexOf("/")
-  var folder = slash > 0 ? sp.slice(0, slash) : ""
-  var name = slash >= 0 ? sp.slice(slash + 1) : sp
-  if (folder === "" || !Model.isValidAbsolutePath(folder)) {
-    _pickerOpenWithFolder(purpose, name, "")
+  // Opens the one system picker for purpose "add" | "create" | "cryptomator".
+  // startPath is the path currently typed in the form; its folder becomes the
+  // dialog's start folder when it exists, otherwise $HOME is used. Only one
+  // picker at a time: a second request while one is open or pending is ignored.
+  // Returns true when the request was accepted.
+  function pickFile(purpose, startPath) {
+    if (_pickerBusy) return false
+    if (purpose !== "add" && purpose !== "create" && purpose !== "cryptomator") return false
+    var sp = String(startPath === undefined || startPath === null ? "" : startPath)
+    _pickerPurpose = purpose
+    _pickerBusy = true
+    var slash = sp.lastIndexOf("/")
+    var folder = slash > 0 ? sp.slice(0, slash) : ""
+    var name = slash >= 0 ? sp.slice(slash + 1) : sp
+    if (folder === "" || !Model.isValidAbsolutePath(folder)) {
+      _pickerOpenWithFolder(purpose, name, "")
+      return true
+    }
+    // The typed folder becomes the start folder only when it exists.
+    pickerFolderProbe.probe(folder, function(size) {
+      if (!_pickerBusy || _pickerPurpose !== purpose) return
+      _pickerOpenWithFolder(purpose, name, size >= 0 ? folder : "")
+    })
     return true
   }
-  // The typed folder becomes the start folder only when it exists.
-  pickerFolderProbe.probe(folder, function(size) {
-    if (!_pickerBusy || _pickerPurpose !== purpose) return
-    _pickerOpenWithFolder(purpose, name, size >= 0 ? folder : "")
-  })
-  return true
-}
 
-// folder: absolute folder path, or "" to use $HOME.
-function _pickerOpenWithFolder(purpose, name, folder) {
-  var home = Quickshell.env("HOME")
-  var homeUrl = home !== "" && home.charAt(0) === "/" ? _pathToFileUrl(home) : ""
-  var currentFolder = folder !== "" ? _pathToFileUrl(folder) : homeUrl
-  var texts = pickerTexts || {}
-  var config
-  if (purpose === "create") {
-    config = {
-      save: true,
-      nameFilters: [texts.vault || "VeraCrypt-compatible vault (*.vc)"],
-      defaultSuffix: "vc",
-      currentFolder: currentFolder,
-      selectedFile: name !== "" && currentFolder !== "" ? currentFolder + "/" + encodeURIComponent(name) : ""
+  // folder: absolute folder path, or "" to use $HOME.
+  function _pickerOpenWithFolder(purpose, name, folder) {
+    var home = Quickshell.env("HOME")
+    var homeUrl = home !== "" && home.charAt(0) === "/" ? _pathToFileUrl(home) : ""
+    var currentFolder = folder !== "" ? _pathToFileUrl(folder) : homeUrl
+    var texts = pickerTexts || {}
+    var config
+    if (purpose === "create") {
+      config = {
+        save: true,
+        nameFilters: [texts.vault || "VeraCrypt-compatible vault (*.vc)"],
+        defaultSuffix: "vc",
+        currentFolder: currentFolder,
+        selectedFile: name !== "" && currentFolder !== "" ? currentFolder + "/" + encodeURIComponent(name) : ""
+      }
+    } else if (purpose === "cryptomator") {
+      config = {
+        save: false,
+        nameFilters: [texts.cryptomator || "Cryptomator vault (*.cryptomator)", texts.all || "All files (*)"],
+        defaultSuffix: "",
+        currentFolder: currentFolder,
+        selectedFile: ""
+      }
+    } else {
+      config = {
+        save: false,
+        nameFilters: [texts.vaults || "VeraCrypt-compatible vaults (*.vc *.hc *.tc)", texts.all || "All files (*)"],
+        defaultSuffix: "",
+        currentFolder: currentFolder,
+        selectedFile: ""
+      }
     }
-  } else if (purpose === "cryptomator") {
-    config = {
-      save: false,
-      nameFilters: [texts.cryptomator || "Cryptomator vault (*.cryptomator)", texts.all || "All files (*)"],
-      defaultSuffix: "",
-      currentFolder: currentFolder,
-      selectedFile: ""
-    }
-  } else {
-    config = {
-      save: false,
-      nameFilters: [texts.vaults || "VeraCrypt-compatible vaults (*.vc *.hc *.tc)", texts.all || "All files (*)"],
-      defaultSuffix: "",
-      currentFolder: currentFolder,
-      selectedFile: ""
-    }
-  }
-  var res = null
-  if (typeof _pickerOverride === "function") {
-    res = _pickerOverride(purpose, config)
-    if (res && res.hold === true) {
-      pickerOpen = true
+    var res = null
+    if (typeof _pickerOverride === "function") {
+      res = _pickerOverride(purpose, config)
+      if (res && res.hold === true) {
+        pickerOpen = true
+        return
+      }
+      _pickerBusy = false
+      _pickerPurpose = ""
+      if (res === undefined || res === null) {
+        filePicked(purpose, "", "") // cancel: no change, no error
+        return
+      }
+      _pickerFinish(purpose, res.url !== undefined ? String(res.url) : "")
       return
     }
-    _pickerBusy = false
-    _pickerPurpose = ""
-    if (res === undefined || res === null) {
+    // No FileChooser portal: never open a dialog that would hang (A8). The
+    // override hook above still runs, so tests never touch this path.
+    if (!root.pickerAvailable) {
+      _pickerBusy = false
+      _pickerPurpose = ""
       filePicked(purpose, "", "") // cancel: no change, no error
       return
     }
-    _pickerFinish(purpose, res.url !== undefined ? String(res.url) : "")
-    return
+    pickerOpen = true
+    filePicker.open(purpose, config)
   }
-  // No FileChooser portal: never open a dialog that would hang (A8). The
-  // override hook above still runs, so tests never touch this path.
-  if (!root.pickerAvailable) {
+
+  // A local absolute path as a file:// URL, percent-encoded per segment, so
+  // spaces, '#', '%', '?' and non-ASCII in a typed path cannot corrupt the URL.
+  function _pathToFileUrl(p) {
+    return "file://" + String(p).split("/").map(function(seg) { return encodeURIComponent(seg) }).join("/")
+  }
+
+  // Converts the dialog's URL and reports the result. Empty URL means cancel.
+  function _pickerFinish(purpose, url) {
     _pickerBusy = false
+    pickerOpen = false
     _pickerPurpose = ""
-    filePicked(purpose, "", "") // cancel: no change, no error
-    return
+    if (url === "") {
+      filePicked(purpose, "", "")
+      return
+    }
+    var conv = Model.fileUrlToPath(url)
+    if (!conv.ok) {
+      filePicked(purpose, "", conv.errorKey)
+      return
+    }
+    filePicked(purpose, conv.path, "")
   }
-  pickerOpen = true
-  filePicker.open(purpose, config)
-}
 
-// A local absolute path as a file:// URL, percent-encoded per segment, so
-// spaces, '#', '%', '?' and non-ASCII in a typed path cannot corrupt the URL.
-function _pathToFileUrl(p) {
-  return "file://" + String(p).split("/").map(function(seg) { return encodeURIComponent(seg) }).join("/")
-}
-
-// Converts the dialog's URL and reports the result. Empty URL means cancel.
-function _pickerFinish(purpose, url) {
-  _pickerBusy = false
-  pickerOpen = false
-  _pickerPurpose = ""
-  if (url === "") {
-    filePicked(purpose, "", "")
-    return
+  function _pickerDialogResolved(purpose, fileUrl) {
+    if (!_pickerBusy) return
+    _pickerFinish(purpose, String(fileUrl))
   }
-  var conv = Model.fileUrlToPath(url)
-  if (!conv.ok) {
-    filePicked(purpose, "", conv.errorKey)
-    return
+
+  function _pickerDialogDismissed(purpose) {
+    if (!_pickerBusy) return
+    _pickerFinish(purpose, "")
   }
-  filePicked(purpose, conv.path, "")
-}
 
-function _pickerDialogResolved(purpose, fileUrl) {
-  if (!_pickerBusy) return
-  _pickerFinish(purpose, String(fileUrl))
-}
+  // Test hook: finish a picker that the override left open ({ hold: true }).
+  function _pickerResolve(url) {
+    if (!pickerOpen) return
+    _pickerFinish(_pickerPurpose, String(url === undefined || url === null ? "" : url))
+  }
 
-function _pickerDialogDismissed(purpose) {
-  if (!_pickerBusy) return
-  _pickerFinish(purpose, "")
-}
-
-// Test hook: finish a picker that the override left open ({ hold: true }).
-function _pickerResolve(url) {
-  if (!pickerOpen) return
-  _pickerFinish(_pickerPurpose, String(url === undefined || url === null ? "" : url))
-}
-
-function checkPathExists(path, callback) {
+  function checkPathExists(path, callback) {
     if (!Model.isValidAbsolutePath(path)) {
       if (typeof callback === "function") callback(false)
       return
