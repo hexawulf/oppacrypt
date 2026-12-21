@@ -145,6 +145,45 @@ Item {
   }
 
   readonly property bool closeOnLock: boolSetting("closeOnLock", false)
+  // The panel's close-on-lock switch. Omarchy saves the value in shell.json
+  // (omarchy bar set) and hands it back through settings, as after a hand
+  // edit. Until then the switch shows the value asked for; the lock handler
+  // only ever reads closeOnLock.
+  property bool closeOnLockSaving: false
+  property bool _closeOnLockWanted: false
+  property bool _closeOnLockPending: false
+  readonly property bool closeOnLockShown: _closeOnLockPending ? _closeOnLockWanted : closeOnLock
+  onCloseOnLockChanged: if (!closeOnLockSaving) _closeOnLockPending = false
+
+  function setCloseOnLock(on) {
+    if (closeOnLockSaving) return false
+    var argv = Model.buildSetSettingArgv("closeOnLock", on === true)
+    if (!argv) return false
+    if (lastResult && lastResult.messageKey === "settings.saveFailed") lastResult = null
+    _closeOnLockWanted = on === true
+    _closeOnLockPending = true
+    closeOnLockSaving = true
+    settingSaveProc.command = argv
+    settingSaveProc.launch()
+    return true
+  }
+
+  function _settingSaveFinished(ok) {
+    closeOnLockSaving = false
+    // Omarchy usually hands the new settings back before the command ends.
+    // If not, the switch keeps the asked-for value until closeOnLock changes.
+    if (!ok || closeOnLock === _closeOnLockWanted) _closeOnLockPending = false
+    if (ok) return
+    lastResult = {
+      action: "settings",
+      exitCode: 1,
+      kind: "error",
+      neutral: false,
+      focusPassword: false,
+      messageKey: "settings.saveFailed",
+      detail: ""
+    }
+  }
   readonly property bool openFolderOnUnlock: boolSetting("openFolder", false)
 
   onPanelOpenChanged: {
@@ -1016,6 +1055,12 @@ Item {
     onLoadFailed: {
       root.policyFound = false
     }
+  }
+
+  Job {
+    id: settingSaveProc
+    onExited: function(exitCode, exitStatus) { root._settingSaveFinished(exitCode === 0 && exitStatus !== 1) }
+    onFailedToStart: root._settingSaveFinished(false)
   }
 
   Job {

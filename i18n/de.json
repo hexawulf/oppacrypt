@@ -105,7 +105,7 @@
   "notify.lockFailedTitle": "Oppacrypt",
   "notify.lockFailedBody": "Nach der Bildschirmsperre noch geöffnet: %1",
   "notify.lockCheckFailed": "Nach der Bildschirmsperre ließ sich nicht prüfen, welche Tresore offen sind.",
-  "footer.keys": "↑↓/jk bewegen · Enter öffnen/schließen · a hinzufügen · n neu · o/N Cryptomator · Esc zurück",
+  "footer.keys": "↑↓/jk bewegen · Enter öffnen/schließen · a hinzufügen · n neu · o/N Cryptomator · c beim Sperren schließen · Esc zurück",
   "cryptomator.section": "Cryptomator",
   "cryptomator.empty": "Noch keine Cryptomator-Tresore.",
   "cryptomator.openVault": "Tresor öffnen…",
@@ -130,5 +130,7 @@
   "cryptomator.labelForm.title": "Bezeichnung ändern",
   "cryptomator.labelForm.fieldLabel": "Bezeichnung in Oppacrypt",
   "cryptomator.labelForm.note": "Der Name des Tresors in Cryptomator bleibt unverändert. Leer lassen, um den ursprünglichen Namen zu verwenden.",
-  "cryptomator.labelForm.save": "Speichern"
+  "cryptomator.labelForm.save": "Speichern",
+  "settings.closeOnLock": "Tresore beim Sperren des Bildschirms schließen",
+  "settings.saveFailed": "Die Einstellung konnte nicht gespeichert werden. Setze closeOnLock stattdessen in ~/.config/omarchy/shell.json (siehe README)."
 }

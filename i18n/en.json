@@ -105,7 +105,7 @@
   "notify.lockFailedTitle": "Oppacrypt",
   "notify.lockFailedBody": "Still open after the screen lock: %1",
   "notify.lockCheckFailed": "Could not check which vaults are open after the screen lock.",
-  "footer.keys": "↑↓/jk move · Enter open/close · a add · n new · o/N Cryptomator · Esc back",
+  "footer.keys": "↑↓/jk move · Enter open/close · a add · n new · o/N Cryptomator · c close on lock · Esc back",
   "cryptomator.section": "Cryptomator",
   "cryptomator.empty": "No Cryptomator vaults yet.",
   "cryptomator.openVault": "Open vault…",
@@ -130,5 +130,7 @@
   "cryptomator.labelForm.title": "Change label",
   "cryptomator.labelForm.fieldLabel": "Label in Oppacrypt",
   "cryptomator.labelForm.note": "The vault's name in Cryptomator stays the same. Leave empty to use the original name.",
-  "cryptomator.labelForm.save": "Save"
+  "cryptomator.labelForm.save": "Save",
+  "settings.closeOnLock": "Close vaults when the screen locks",
+  "settings.saveFailed": "The setting could not be saved. Set closeOnLock in ~/.config/omarchy/shell.json instead (see the README)."
 }

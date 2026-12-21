@@ -91,6 +91,8 @@ Scope {
     property var lastResult: null
     property string statusError: ""
     property bool statusTimedOut: false
+    property bool closeOnLockShown: false
+    property bool closeOnLockSaving: false
 
     signal operationFinished(string action, int exitCode, string kind, bool focusPassword)
     signal wipeRequested()
@@ -109,6 +111,7 @@ Scope {
     function showCryptomatorInApp() { return { ok: true, messageKey: "" } }
     function openCryptomatorFolder() { return true }
     function setCryptomatorLabel() { return { ok: true, errorKey: "" } }
+    function setCloseOnLock(on) { closeOnLockShown = on === true; return true }
   }
 
   function fixtureCmRows(variant) {
@@ -205,6 +208,8 @@ Scope {
     fakeService.cryptomatorSettingsReason = ""
     fakeService.cryptomatorLabelsDamaged = false
     fakeService.cryptomatorLabelsError = ""
+    fakeService.closeOnLockShown = false
+    fakeService.closeOnLockSaving = false
     panelContent.mode = "list"
     panelContent.selectedIndex = 0
     panelContent.menuRowIndex = -1
@@ -224,6 +229,8 @@ Scope {
       fakeService.openVaults = [{ name: "personal-keys", uid: 1000 }, { name: "adhoc-notes", uid: 1000 }]
       panelContent.selectedIndex = 1
       panelContent.menuRowIndex = 1
+      // One state with the switch on, the others show it off.
+      fakeService.closeOnLockShown = true
     } else if (name === "password" || name === "password-wrong") {
       fakeService.rows = fixtureRows()
       panelContent.unlockPath = "/home/alex/Documents/archive/work-credentials-2026.vc"

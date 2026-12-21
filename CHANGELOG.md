@@ -23,6 +23,14 @@ and [Semantic Versioning](https://semver.org/).
   field through the system file picker. The file picker uses the desktop's
   file chooser portal; without a portal the Browse… and Open vault… buttons
   are hidden.
+- A **Close vaults when the screen locks** switch at the bottom of the panel
+  (key `c`). It saves `closeOnLock` through Omarchy's `omarchy bar set`, so
+  `shell.json` stays the one place the setting lives. If saving fails, the
+  switch goes back and the panel says how to set it by hand.
+
+### Fixed
+- The file picker no longer logs "Cannot set as a selected file" on every
+  Add and Open vault… pick.
 
 ### Security
 - Reading `vaults.json`, `cryptomator.json` and Cryptomator's `settings.json`

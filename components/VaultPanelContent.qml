@@ -62,6 +62,16 @@ Item {
   readonly property bool hasAnyClosableOpen: (!root.needsSetup && hasOwnedOpen) || hasCmLockableOpen
   readonly property bool isBusy: !!(service && service.busy)
   readonly property bool needsSetup: !!(service && service.needsSetup)
+  // The footer (switch and key hints) shows when either kind of vault can be used.
+  readonly property bool footerVisible: (!needsSetup || hasCryptomator) && mode === "list" && !isBusy
+  readonly property bool closeOnLockOn: !!(service && service.closeOnLockShown === true)
+  readonly property bool closeOnLockSaving: !!(service && service.closeOnLockSaving === true)
+
+  function toggleCloseOnLock() {
+    if (!root.footerVisible || root.closeOnLockSaving) return
+    if (!root.service || typeof root.service.setCloseOnLock !== "function") return
+    root.service.setCloseOnLock(!root.closeOnLockOn)
+  }
 
   Commons.Translations {
     id: tr
@@ -300,6 +310,7 @@ Item {
     // shortcuts do not depend on the Oppacrypt CLI being set up.
     else if (root.cmInstalled && text === "o" && root.service && root.service.pickerAvailable) root.pickFile("cryptomator", "")
     else if (root.cmInstalled && text === "N") root.newCryptomatorVault()
+    else if (text === "c") root.toggleCloseOnLock()
   }
 
   ColumnLayout {
@@ -899,12 +910,37 @@ Item {
     }
 
     PanelSeparator {
-      visible: (!root.needsSetup || root.hasCryptomator) && root.mode === "list" && !root.isBusy
+      visible: root.footerVisible
       Layout.fillWidth: true
     }
 
+    // Close-on-lock switch ("c"). Saved by Omarchy in shell.json.
+    RowLayout {
+      objectName: "closeOnLockRow"
+      visible: root.footerVisible
+      Layout.fillWidth: true
+      spacing: Style.space(8)
+
+      PlainText {
+        objectName: "closeOnLockLabel"
+        Layout.fillWidth: true
+        text: tr.t("settings.closeOnLock")
+        font.pixelSize: Style.font.caption
+        wrapMode: Text.WordWrap
+
+        TapHandler { onTapped: root.toggleCloseOnLock() }
+      }
+
+      ToggleSwitch {
+        objectName: "closeOnLockSwitch"
+        checked: root.closeOnLockOn
+        busy: root.closeOnLockSaving
+        onToggled: root.toggleCloseOnLock()
+      }
+    }
+
     PlainText {
-      visible: (!root.needsSetup || root.hasCryptomator) && root.mode === "list" && !root.isBusy
+      visible: root.footerVisible
       Layout.fillWidth: true
       text: tr.t("footer.keys")
       font.pixelSize: Style.font.caption

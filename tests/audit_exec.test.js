@@ -70,3 +70,14 @@ test('program constants are absolute', () => {
   assert.equal(Model.buildOpenArgv('/home/alex/keys.vc', 'keys', false)[0], '/usr/bin/pkexec');
   assert.equal(Model.buildCreateArgv('/home/alex/n.vc', '16M', 'exfat')[0], '/usr/bin/pkexec');
 });
+
+test('the close-on-lock switch saves only through omarchy bar set', () => {
+  assert.equal(Model.OMARCHY_BAR_BIN, '/usr/bin/omarchy-bar');
+  assert.deepEqual(Model.SWITCHABLE_SETTINGS, ['closeOnLock']);
+  assert.deepEqual(Model.buildSetSettingArgv('closeOnLock', true),
+    ['/usr/bin/timeout', '-s', 'TERM', '-k', '1', '10', '/usr/bin/omarchy-bar', 'set', 'hexawulf.oppacrypt', 'closeOnLock', 'true', '--json']);
+  assert.equal(Model.buildSetSettingArgv('closeOnLock', 'yes')[10], 'false');
+  for (const k of ['openFolder', 'matchBar', 'id', '', 'closeOnLock --json', '__proto__']) {
+    assert.equal(Model.buildSetSettingArgv(k, true), null, k);
+  }
+});

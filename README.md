@@ -100,13 +100,16 @@ If `oppacrypt-cli` or the polkit policy is missing or outdated, the panel displa
 | `r` | Refresh status |
 | `o` | Open a Cryptomator vault in the system file picker (Open vault…) |
 | `N` (Shift+n) | Open Cryptomator to create a new vault there (New vault…) |
+| `c` | Switch **Close vaults when the screen locks** on or off |
 | `Esc` | Close inline row menu → return to list → close panel |
 
 Left-clicking the bar icon toggles the panel. Right-clicking does nothing.
 
 ## Settings
 
-All settings are off by default. Set them in `~/.config/omarchy/shell.json`, as keys on the plugin's own entry in the bar layout (the entry `"id": "hexawulf.oppacrypt"`, under `bar.layout`). For example, to close vaults when the screen locks:
+All settings are off by default. **Close vaults when the screen locks** has a switch at the bottom of the panel (key `c`). The switch saves the setting through Omarchy's own `omarchy bar set` command, so it lands in `shell.json` like the others; Omarchy rewrites that file in its own format when it saves.
+
+You can also set them by hand in `~/.config/omarchy/shell.json`, as keys on the plugin's own entry in the bar layout (the entry `"id": "hexawulf.oppacrypt"`, under `bar.layout`). For example, to close vaults when the screen locks:
 
 ```json
 { "id": "hexawulf.oppacrypt", "closeOnLock": true }

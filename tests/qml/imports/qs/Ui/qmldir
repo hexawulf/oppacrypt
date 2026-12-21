@@ -11,3 +11,4 @@ KeyboardPanel 1.0 KeyboardPanel.qml
 PanelSeparator 1.0 PanelSeparator.qml
 PanelSectionHeader 1.0 PanelSectionHeader.qml
 ShellIpc 1.0 ShellIpc.qml
+ToggleSwitch 1.0 ToggleSwitch.qml

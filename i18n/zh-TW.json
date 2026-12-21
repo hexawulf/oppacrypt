@@ -104,7 +104,7 @@
   "notify.lockFailedTitle": "Oppacrypt",
   "notify.lockFailedBody": "鎖定畫面後仍開啟：%1",
   "notify.lockCheckFailed": "螢幕鎖定後，無法檢查哪些保險庫仍開啟。",
-  "footer.keys": "↑↓/jk 移動 · Enter 開啟/關閉 · a 新增 · n 建立 · o/N Cryptomator · Esc 返回",
+  "footer.keys": "↑↓/jk 移動 · Enter 開啟/關閉 · a 新增 · n 建立 · o/N Cryptomator · c 鎖定時關閉 · Esc 返回",
   "cryptomator.section": "Cryptomator",
   "cryptomator.empty": "尚無 Cryptomator 保險箱。",
   "cryptomator.openVault": "開啟保險箱…",
@@ -129,5 +129,7 @@
   "cryptomator.labelForm.title": "變更名稱標籤",
   "cryptomator.labelForm.fieldLabel": "Oppacrypt 顯示標籤",
   "cryptomator.labelForm.note": "Cryptomator 中的保險庫名稱不會改變。留空即可恢復使用原始名稱。",
-  "cryptomator.labelForm.save": "儲存"
+  "cryptomator.labelForm.save": "儲存",
+  "settings.closeOnLock": "螢幕鎖定時關閉保險庫",
+  "settings.saveFailed": "無法儲存設定，請改在 ~/.config/omarchy/shell.json 中設定 closeOnLock（請見 README）。"
 }
