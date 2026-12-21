@@ -82,6 +82,7 @@ Scope {
     property string activeOp: ""
     property string activeTarget: ""
     property bool awaitingPolkit: false
+    property bool pickerAvailable: true
     property var lastResult: null
     property string statusError: ""
     property bool statusTimedOut: false

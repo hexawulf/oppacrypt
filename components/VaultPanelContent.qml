@@ -64,6 +64,19 @@ Item {
     directory: Qt.resolvedUrl("../i18n")
   }
 
+  // Asks the service-owned picker for a path. The translated filter labels are
+// pushed here because the service runs without qs.Commons.
+  function pickFile(purpose, startPath) {
+    if (!root.service || typeof root.service.pickFile !== "function") return
+    root.service.pickerTexts = {
+      "vaults": tr.t("picker.filter.vaults"),
+      "vault": tr.t("picker.filter.vault"),
+      "all": tr.t("picker.filter.all"),
+      "cryptomator": tr.t("picker.filter.cryptomator")
+    }
+    root.service.pickFile(purpose, startPath)
+  }
+
   function clampSelection() {
     if (totalRows === 0) {
       selectedIndex = 0
@@ -234,6 +247,11 @@ Item {
     }
     // Panel closed or screen locked. The content outlives both.
     function onWipeRequested() { root.resetToList() }
+    // System file picker result (W2). Cancel is an empty path and error.
+    function onFilePicked(purpose, path, errorKey) {
+      if (purpose === "add" && root.mode === "add") addForm.applyPickedPath(path, errorKey)
+      else if (purpose === "create" && root.mode === "create") createForm.applyPickedPath(path, errorKey)
+    }
   }
 
   PanelKeyCatcher {
@@ -555,6 +573,7 @@ Item {
       strings: tr
       onSubmitted: root.resetToList()
       onCancelled: root.resetToList()
+      onBrowseRequested: function(startPath) { root.pickFile("add", startPath) }
     }
 
     CreateForm {
@@ -565,6 +584,7 @@ Item {
       service: root.service
       strings: tr
       onCancelled: root.resetToList()
+      onBrowseRequested: function(startPath) { root.pickFile("create", startPath) }
     }
 
     // 3b. Cryptomator custom label form (§2.3).

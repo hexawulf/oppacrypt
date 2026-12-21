@@ -79,6 +79,31 @@ Item {
   property bool refreshing: false
   property bool _statusReported: false
 
+  // System file picker (one, owned by the service so it survives panel close
+  // and is shared by every monitor). pickerOpen drives Panel.yielding.
+  // pickerTexts holds the translated filter labels, pushed by the panel
+  // (the service runs without qs.Commons, e.g. in the idle harness).
+  property bool pickerOpen: false
+  property bool _pickerBusy: false
+  property string _pickerPurpose: ""
+  property var pickerTexts: ({})
+  // Test-only harness override: function(purpose, config) -> undefined
+  // (cancel), { url } (result), or { hold: true } (stay open; finish with
+  // _pickerResolve). Never populated by settings or IPC.
+  property var _pickerOverride: null
+
+  // A8: with no FileChooser portal the FileDialog neither shows a fallback
+  // dialog nor rejects inside the shell (run evidence w2-a8*.log), so an
+  // unguarded pick would hang with the panel yielded forever. Probed once
+  // at init, argv only, no shell string; the Browse buttons stay hidden
+  // while unavailable. _portalAvailableOverride is a test hook (0/1).
+  property bool portalFileChooserAvailable: false
+  property int _portalAvailableOverride: -1
+  readonly property bool pickerAvailable: _portalAvailableOverride >= 0
+    ? _portalAvailableOverride === 1 : portalFileChooserAvailable
+
+  signal filePicked(string purpose, string path, string errorKey)
+
   // Internal transient state. Never persisted, logged, or exposed via IPC.
   property string _secret: ""
   property bool _pendingAddAfterCreate: false
@@ -128,8 +153,19 @@ Item {
 
   Component.onCompleted: {
     if (_autoInit) {
+      probePortalFileChooser()
       probeAndRefresh()
     }
+  }
+
+  // One-shot, cheap, argv only (no shell string): ask the session bus whether
+  // the FileChooser portal interface exists. busctl prints "u <version>".
+  function probePortalFileChooser() {
+    if (portalProbe.running) return
+    portalProbe.command = ["/usr/bin/busctl", "--user", "--no-pager", "get-property",
+      "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+      "org.freedesktop.portal.FileChooser", "version"]
+    portalProbe.launch()
   }
 
   function clearTransientState() {
@@ -576,7 +612,128 @@ Item {
     return true
   }
 
-  function checkPathExists(path, callback) {
+  // --- System file picker (W2) ---------------------------------------------
+
+// Opens the one system picker for purpose "add" | "create" | "cryptomator".
+// startPath is the path currently typed in the form; its folder becomes the
+// dialog's start folder when it exists, otherwise $HOME is used. Only one
+// picker at a time: a second request while one is open or pending is ignored.
+// Returns true when the request was accepted.
+function pickFile(purpose, startPath) {
+  if (_pickerBusy) return false
+  if (purpose !== "add" && purpose !== "create" && purpose !== "cryptomator") return false
+  var sp = String(startPath === undefined || startPath === null ? "" : startPath)
+  _pickerPurpose = purpose
+  _pickerBusy = true
+  var slash = sp.lastIndexOf("/")
+  var folder = slash > 0 ? sp.slice(0, slash) : ""
+  var name = slash >= 0 ? sp.slice(slash + 1) : sp
+  if (folder === "" || !Model.isValidAbsolutePath(folder)) {
+    _pickerOpenWithFolder(purpose, name, "")
+    return true
+  }
+  // The typed folder becomes the start folder only when it exists.
+  pickerFolderProbe.probe(folder, function(size) {
+    if (!_pickerBusy || _pickerPurpose !== purpose) return
+    _pickerOpenWithFolder(purpose, name, size >= 0 ? folder : "")
+  })
+  return true
+}
+
+// folder: absolute folder path, or "" to use $HOME.
+function _pickerOpenWithFolder(purpose, name, folder) {
+  var home = Quickshell.env("HOME")
+  var homeUrl = home !== "" && home.charAt(0) === "/" ? "file://" + home : ""
+  var currentFolder = folder !== "" ? "file://" + folder : homeUrl
+  var texts = pickerTexts || {}
+  var config
+  if (purpose === "create") {
+    config = {
+      save: true,
+      nameFilters: [texts.vault || "VeraCrypt-compatible vault (*.vc)"],
+      defaultSuffix: "vc",
+      currentFolder: currentFolder,
+      selectedFile: name !== "" && currentFolder !== "" ? currentFolder + "/" + name : ""
+    }
+  } else if (purpose === "cryptomator") {
+    config = {
+      save: false,
+      nameFilters: [texts.cryptomator || "Cryptomator vault (*.cryptomator)", texts.all || "All files (*)"],
+      defaultSuffix: "",
+      currentFolder: currentFolder,
+      selectedFile: ""
+    }
+  } else {
+    config = {
+      save: false,
+      nameFilters: [texts.vaults || "VeraCrypt-compatible vaults (*.vc *.hc *.tc)", texts.all || "All files (*)"],
+      defaultSuffix: "",
+      currentFolder: currentFolder,
+      selectedFile: ""
+    }
+  }
+  var res = null
+  if (typeof _pickerOverride === "function") {
+    res = _pickerOverride(purpose, config)
+    if (res && res.hold === true) {
+      pickerOpen = true
+      return
+    }
+    _pickerBusy = false
+    _pickerPurpose = ""
+    if (res === undefined || res === null) {
+      filePicked(purpose, "", "") // cancel: no change, no error
+      return
+    }
+    _pickerFinish(purpose, res.url !== undefined ? String(res.url) : "")
+    return
+  }
+  // No FileChooser portal: never open a dialog that would hang (A8). The
+  // override hook above still runs, so tests never touch this path.
+  if (!root.pickerAvailable) {
+    _pickerBusy = false
+    _pickerPurpose = ""
+    filePicked(purpose, "", "") // cancel: no change, no error
+    return
+  }
+  pickerOpen = true
+  filePicker.open(purpose, config)
+}
+
+// Converts the dialog's URL and reports the result. Empty URL means cancel.
+function _pickerFinish(purpose, url) {
+  _pickerBusy = false
+  pickerOpen = false
+  _pickerPurpose = ""
+  if (url === "") {
+    filePicked(purpose, "", "")
+    return
+  }
+  var conv = Model.fileUrlToPath(url)
+  if (!conv.ok) {
+    filePicked(purpose, "", conv.errorKey)
+    return
+  }
+  filePicked(purpose, conv.path, "")
+}
+
+function _pickerDialogResolved(purpose, fileUrl) {
+  if (!_pickerBusy) return
+  _pickerFinish(purpose, String(fileUrl))
+}
+
+function _pickerDialogDismissed(purpose) {
+  if (!_pickerBusy) return
+  _pickerFinish(purpose, "")
+}
+
+// Test hook: finish a picker that the override left open ({ hold: true }).
+function _pickerResolve(url) {
+  if (!pickerOpen) return
+  _pickerFinish(_pickerPurpose, String(url === undefined || url === null ? "" : url))
+}
+
+function checkPathExists(path, callback) {
     if (!Model.isValidAbsolutePath(path)) {
       if (typeof callback === "function") callback(false)
       return
@@ -760,6 +917,18 @@ Item {
     }
   }
 
+  // A8 portal probe: one-shot, read-only D-Bus query via argv (no shell).
+  Job {
+    id: portalProbe
+    stdout: StdioCollector { id: portalProbeOut; waitForEnd: true }
+    onFailedToStart: root.portalFileChooserAvailable = false
+    onExited: function(exitCode) {
+      var out = String(portalProbeOut.text || "").trim()
+      var m = /(\d+)\s*$/.exec(out)
+      root.portalFileChooserAvailable = exitCode === 0 && m !== null && parseInt(m[1], 10) >= 1
+    }
+  }
+
   Job {
     id: versionProc
     stdout: StdioCollector { id: versionOut; waitForEnd: true }
@@ -841,6 +1010,18 @@ Item {
 
   FileSizeProbe {
     id: vaultsProbe
+  }
+
+  // The one system file picker (W2) and the probe that resolves the start
+  // folder of a pick request.
+  FilePicker {
+    id: filePicker
+    onResolved: function(purpose, fileUrl) { root._pickerDialogResolved(purpose, fileUrl) }
+    onDismissed: function(purpose) { root._pickerDialogDismissed(purpose) }
+  }
+
+  FileSizeProbe {
+    id: pickerFolderProbe
   }
 
   Job {

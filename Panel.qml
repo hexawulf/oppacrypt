@@ -103,11 +103,12 @@ Panel {
 
   KeyboardPanel {
     id: keyboardPanel
+    objectName: "keyboardPanel"
     anchorItem: root
     bar: root.bar
     owner: root
     open: root.opened
-    yielding: !!(root.service && root.service.awaitingPolkit)
+    yielding: !!(root.service && (root.service.awaitingPolkit || root.service.pickerOpen))
     focusTarget: loadedContent ? loadedContent.keyTarget : null
     contentWidth: fittedContentWidth(Style.space(420))
     contentHeight: fittedContentHeight(loadedContentHeight > 0 ? loadedContentHeight : Style.space(260))

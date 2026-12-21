@@ -23,6 +23,7 @@ ln -s "$PLUGIN_ROOT/Service.qml" "$CFG/Service.qml"
 ln -s "$PLUGIN_ROOT/CryptomatorBackend.qml" "$CFG/CryptomatorBackend.qml"
 ln -s "$PLUGIN_ROOT/Job.qml" "$CFG/Job.qml"
 ln -s "$PLUGIN_ROOT/FileSizeProbe.qml" "$CFG/FileSizeProbe.qml"
+ln -s "$PLUGIN_ROOT/FilePicker.qml" "$CFG/FilePicker.qml"
 ln -s "$PLUGIN_ROOT/lib" "$CFG/lib"
 cp "$SCRIPT_DIR/e2e_harness.qml" "$CFG/shell.qml"
 
