@@ -23,7 +23,7 @@ TestCase {
     Quickshell.reset()
     var procs = []
     Quickshell.processHandler = function(argv, stdin, proc) {
-      if (argv[0] === "test") { procs.push(proc); return { async: true } }
+      if (argv[0] === "/usr/bin/test") { procs.push(proc); return { async: true } }
       return { exitCode: 0, stdout: "" }
     }
     var svc = createTemporaryObject(serviceComp, tc, {
@@ -81,7 +81,7 @@ TestCase {
     Quickshell.reset()
     var procs = []
     Quickshell.processHandler = function(argv, stdin, proc) {
-      if (argv[0] === "test") { procs.push(proc); return { async: true } }
+      if (argv[0] === "/usr/bin/test") { procs.push(proc); return { async: true } }
       return { exitCode: 0, stdout: "" }
     }
     var svc = createTemporaryObject(serviceComp, tc, {

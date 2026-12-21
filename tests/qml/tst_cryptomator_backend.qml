@@ -88,7 +88,7 @@ Item {
       Quickshell.fileContents = files
 
       Quickshell.processHandler = function(argv, stdin, proc) {
-        if (argv[0] === "test" && argv[1] === "-x") {
+        if (argv[0] === "/usr/bin/test" && argv[1] === "-x") {
           return { exitCode: o.binaryPresent === false ? 1 : 0 }
         }
         if (argv[1] === "version") {
@@ -106,7 +106,7 @@ Item {
             })
           }
         }
-        if (argv[0] === "pkexec" && typeof o.onPriv === "function") {
+        if (argv[0] === "/usr/bin/pkexec" && typeof o.onPriv === "function") {
           return o.onPriv(argv, stdin, proc)
         }
         if (argv[0] === "/usr/bin/stat" && typeof o.onStat === "function") {
@@ -191,7 +191,7 @@ Item {
       // Open folder re-reads mountinfo and runs xdg-open on the exact mountpoint.
       compare(svc.openCryptomatorFolder("v1"), true)
       compare(launched.length, 1)
-      compare(launched[0], ["xdg-open", "/home/alex/.local/share/Cryptomator/mnt/Vault One"])
+      compare(launched[0], ["/usr/bin/xdg-open", "/home/alex/.local/share/Cryptomator/mnt/Vault One"])
 
       // Show in Cryptomator for attention and unknown vaults launches exact argv.
       compare(svc.showCryptomatorInApp("v2").ok, true)
@@ -274,7 +274,7 @@ Item {
       // Even if `test` itself cannot start, binaryFound stays false and nothing hangs.
       Quickshell.reset()
       SystemTray.reset()
-      Quickshell.missingPrograms = ["test"]
+      Quickshell.missingPrograms = ["/usr/bin/test"]
       Quickshell.fileContents = {}
       Quickshell.fileContents[settingsPath] = JSON.stringify({
         directories: [{ id: "v1", path: "/home/alex/v1", displayName: "One" }]
@@ -552,7 +552,7 @@ Item {
       Quickshell.fileContents = files
       var binProc = null
       Quickshell.processHandler = function(argv, stdin, proc) {
-        if (argv[0] === "test" && argv[1] === "-x") {
+        if (argv[0] === "/usr/bin/test" && argv[1] === "-x") {
           binProc = proc
           return { async: true }
         }

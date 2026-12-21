@@ -43,10 +43,10 @@ Item {
       if (o.cli) files["/usr/local/share/polkit-1/actions/dev.0xwulf.oppacrypt.policy"] = "dev.0xwulf.oppacrypt.open"
       Quickshell.fileContents = files
       Quickshell.processHandler = function(argv, stdin, proc) {
-        if (argv[0] === "test") return { exitCode: o.noApp ? 1 : 0 }
+        if (argv[0] === "/usr/bin/test") return { exitCode: o.noApp ? 1 : 0 }
         if (argv[1] === "version") return o.cli ? { exitCode: 0, stdout: "oppacrypt-cli 0.6.2\n" } : { exitCode: 127, stdout: "" }
         if (argv.indexOf("status") !== -1) return { exitCode: 0, stdout: JSON.stringify({ schema: 1, version: "0.6.2", open: o.open || [], vaults: [] }) }
-        if (argv[0] === "pkexec") return o.onPriv(proc)
+        if (argv[0] === "/usr/bin/pkexec") return o.onPriv(proc)
         if (argv[3] === "oppacrypt-save-cm-labels") { saveProc = proc; return { async: true } }
         return { exitCode: 0, stdout: "" }
       }

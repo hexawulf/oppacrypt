@@ -25,7 +25,7 @@ Item {
   // Test-only harness overrides (never populated by settings or IPC).
   property string _cliBinaryOverride: ""
   property string _policyPathOverride: ""
-  property string _privLauncher: "pkexec"
+  property string _privLauncher: Model.PKEXEC_BIN
   property string _configPathOverride: ""
   property int _uidOverride: -1
   property bool _autoInit: true
@@ -153,7 +153,7 @@ Item {
   function probeAndRefresh() {
     loadVaultsConfig()
     if (currentUid < 0 && _uidOverride < 0 && !uidProc.running) {
-      uidProc.command = ["id", "-u"]
+      uidProc.command = [Model.ID_BIN, "-u"]
       uidProc.launch()
     }
     probeEnvironment()
@@ -225,8 +225,8 @@ Item {
     var payload = Model.serializeVaultsJson(nextVaults)
     saveProc.payload = payload
     saveProc.command = [
-      "sh", "-c",
-      'umask 077 && mkdir -p "$1" && tmp="$(/usr/bin/mktemp "$1/.vaults.json.tmp.XXXXXX")" && cat > "$tmp" && chmod 0600 "$tmp" && mv -f "$tmp" "$2" || { if [ -n "$tmp" ]; then /usr/bin/rm -f "$tmp"; fi; exit 1; }',
+      Model.SH_BIN, "-c",
+      'umask 077 && /usr/bin/mkdir -p "$1" && tmp="$(/usr/bin/mktemp "$1/.vaults.json.tmp.XXXXXX")" && /usr/bin/cat > "$tmp" && /usr/bin/chmod 0600 "$tmp" && /usr/bin/mv -f "$tmp" "$2" || { if [ -n "$tmp" ]; then /usr/bin/rm -f "$tmp"; fi; exit 1; }',
       "oppacrypt-save",
       dir,
       configPath
@@ -592,7 +592,7 @@ Item {
     _dropExistsRun()
     // A process object per check: a stopped check still reports its exit
     // later, and that report must not answer the next one.
-    var run = existsComp.createObject(root, { callback: callback, command: ["test", "-e", path] })
+    var run = existsComp.createObject(root, { callback: callback, command: [Model.TEST_BIN, "-e", path] })
     _existsRun = run
     run.launch()
   }
@@ -626,7 +626,7 @@ Item {
       }
     }
     if (!allowed) return false
-    Quickshell.execDetached(["xdg-open", mountpoint])
+    Quickshell.execDetached([Model.XDG_OPEN_BIN, mountpoint])
     return true
   }
 
