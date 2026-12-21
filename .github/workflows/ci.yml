@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release gate runs this same workflow, so a release passes exactly
+  # the checks a pull request does.
+  workflow_call:
 
 permissions:
   contents: read
