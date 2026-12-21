@@ -27,7 +27,10 @@ Item {
     dialog.nameFilters = c.nameFilters || []
     dialog.defaultSuffix = c.defaultSuffix || ""
     dialog.currentFolder = c.currentFolder || ""
-    dialog.selectedFile = c.selectedFile || ""
+    // Only a proposed name is set (Create). Setting an empty selectedFile
+    // makes Qt log "Cannot set  as a selected file"; a name left from an
+    // earlier pick is harmless, as only a file the user accepts is reported.
+    if (c.selectedFile) dialog.selectedFile = c.selectedFile
     dialog.open()
   }
 
