@@ -276,8 +276,9 @@ Item {
       for (var i = 0; i < 2; i++) panels[i].bar.sessionLocked = true
       compare(closed, ["a"])
       compare(Quickshell.detachedCalls.length, 1)
-      compare(Quickshell.detachedCalls[0][0], "omarchy-notification-send")
-      verify(Quickshell.detachedCalls[0][2].indexOf("a") !== -1)
+      // LOGGING-001: critical, so the card waits behind the lock screen.
+      compare(Quickshell.detachedCalls[0].slice(0, 3), ["omarchy-notification-send", "-u", "critical"])
+      verify(Quickshell.detachedCalls[0][4].indexOf("a") !== -1)
     }
 
     function test_secondMonitorDoesNotCloseTheFirstPanel() {

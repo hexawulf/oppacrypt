@@ -470,10 +470,10 @@ Item {
 
       // Exactly ONE notification sent across both monitors, naming BOTH vaults!
       compare(Quickshell.detachedCalls.length, 1)
-      compare(Quickshell.detachedCalls[0][0], "omarchy-notification-send")
-      verify(Quickshell.detachedCalls[0][2].indexOf("oppa-busy") !== -1)
-      verify(Quickshell.detachedCalls[0][2].indexOf("CM-Busy") !== -1)
-      verify(Quickshell.detachedCalls[0][2].indexOf("CM-OK") === -1)
+      compare(Quickshell.detachedCalls[0].slice(0, 3), ["omarchy-notification-send", "-u", "critical"])
+      verify(Quickshell.detachedCalls[0][4].indexOf("oppa-busy") !== -1)
+      verify(Quickshell.detachedCalls[0][4].indexOf("CM-Busy") !== -1)
+      verify(Quickshell.detachedCalls[0][4].indexOf("CM-OK") === -1)
       assertNoForbiddenClicks()
     }
 
