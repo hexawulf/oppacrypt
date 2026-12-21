@@ -21,22 +21,23 @@ Item {
 
   function probe(path, callback) {
     _drop(_current)
-    var run = runComp.createObject(root, {
+    // The run makes itself current and starts once it is complete.
+    runComp.createObject(root, {
       callback: callback,
       command: ["/usr/bin/stat", "-L", "-c", "%s", path]
     })
-    _current = run
-    run.launch()
   }
 
-  // Forget a run: its callback is never called, and its late exit, if one
-  // comes, is ignored. Destroying it also stops the process.
+  // Forget a run: its callback is never called, its process is stopped, and
+  // its late exit, if one comes, is ignored. It is destroyed on the next turn
+  // of the event loop: a run can end while it is still being created.
   function _drop(run) {
     if (!run) return
     if (_current === run) _current = null
     run.callback = null
     run.done = true
-    run.destroy()
+    if (run.running) run.running = false
+    Qt.callLater(function() { run.destroy() })
   }
 
   function _finish(run, exitCode, outText) {
@@ -62,6 +63,10 @@ Item {
       stdout: StdioCollector { id: runOut; waitForEnd: true }
       onFailedToStart: root._finish(run, -1, "")
       onExited: function(exitCode) { root._finish(run, exitCode, String(runOut.text || "")) }
+      Component.onCompleted: {
+        root._current = run
+        run.launch()
+      }
     }
   }
 }

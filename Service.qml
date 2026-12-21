@@ -592,27 +592,30 @@ Item {
     _dropExistsRun()
     // A process object per check: a stopped check still reports its exit
     // later, and that report must not answer the next one.
-    var run = existsComp.createObject(root, { callback: callback, command: [Model.TEST_BIN, "-e", path] })
-    _existsRun = run
-    run.launch()
+    // The run makes itself current and starts once it is complete.
+    existsComp.createObject(root, { callback: callback, command: [Model.TEST_BIN, "-e", path] })
   }
 
   function _dropExistsRun() {
-    var run = _existsRun
-    _existsRun = null
+    _disposeExistsRun(_existsRun)
+  }
+
+  // Its callback is never called, its process is stopped, and a late exit is
+  // ignored. Destroyed on the next turn of the event loop: a run can end
+  // while it is still being created.
+  function _disposeExistsRun(run) {
     if (!run) return
+    if (_existsRun === run) _existsRun = null
     run.callback = null
     run.done = true
-    run.destroy()
+    if (run.running) run.running = false
+    Qt.callLater(function() { run.destroy() })
   }
 
   function _existsFinished(run, exitCode) {
     if (run.done) return
     var cb = run.callback
-    run.callback = null
-    run.done = true
-    if (_existsRun === run) _existsRun = null
-    run.destroy()
+    _disposeExistsRun(run)
     if (typeof cb === "function") cb(exitCode === 0)
   }
 
@@ -913,6 +916,10 @@ Item {
       property bool done: false
       onFailedToStart: root._existsFinished(existsRun, 127)
       onExited: function(exitCode) { root._existsFinished(existsRun, exitCode) }
+      Component.onCompleted: {
+        root._existsRun = existsRun
+        existsRun.launch()
+      }
     }
   }
 
