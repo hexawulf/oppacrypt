@@ -44,7 +44,11 @@ test('install commands never run an unchecked download', () => {
   }
   const cmd = Model.INSTALL_COMMAND;
   assert.match(cmd, /oppacrypt-cli\/[0-9a-f]{40}\/install\.sh && echo "[0-9a-f]{64} {2}install\.sh" \| sha256sum -c - && /);
-  assert.match(cmd, /sh install\.sh --version \d+\.\d+\.\d+\)$/);
+  // SHA256SUMS lies in the same release as the binary, so it proves nothing
+  // about a changed release: the command must name the binaries itself.
+  const pins = cmd.match(/ sh install\.sh --version \d+\.\d+\.\d+ --sha256-amd64 ([0-9a-f]{64}) --sha256-arm64 ([0-9a-f]{64})\)$/);
+  assert.ok(pins, 'the command does not fix the checksum of the binary for each CPU');
+  assert.notEqual(pins[1], pins[2]);
   const version = cmd.match(/--version (\d+\.\d+\.\d+)/)[1];
   assert.ok(Model.compareSemver(version, Model.MIN_CLI_VERSION) >= 0);
   assert.ok(readme.includes(cmd), 'README and setup card show different commands');

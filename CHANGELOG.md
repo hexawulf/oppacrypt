@@ -6,6 +6,19 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-30
+
+### Security
+- The install command for `oppacrypt-cli` now fixes the checksums of the
+  binaries themselves (GHSA-4fc3-2c39-836h). Before, it fixed only the
+  installer, and the installer compared the binary with the `SHA256SUMS` of the
+  same release. Someone able to change that release could have replaced both.
+  Now the installer stops before running a binary that is not the one named in
+  this plugin. It is still `oppacrypt-cli` 0.6.2, so there is nothing to
+  reinstall. To check an installed copy, compare
+  `sha256sum /usr/local/bin/oppacrypt-cli` with the checksum for your CPU in the
+  README.
+
 ## [1.3.0] - 2026-12-22
 
 ### Added
