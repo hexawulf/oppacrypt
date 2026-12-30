@@ -40,7 +40,7 @@ The swarm reported 29 findings. The independent verifier merged three groups of 
   - The unpushed commit message with a local path was reworded before the 1.3.0 branch was first pushed (SECRETS-003). The rebuilt commits have the same trees, authors and dates.
   - The privileged end-to-end test (`tests/e2e/run.sh`) passed on this branch, and a real `/usr/bin/pkexec` close runs without a prompt.
 - **Still open:**
-  - DEPS-002: pin the `oppacrypt-cli` binary's SHA-256 in the setup command. This needs an installer option in the next CLI release. Attestation by default is not suggested, because it needs a logged-in `gh`.
+  - DEPS-002 (done in 1.3.1): pin the `oppacrypt-cli` binary's SHA-256 in the setup command. This needs an installer option in the next CLI release. Attestation by default is not suggested, because it needs a logged-in `gh`.
   - CICD-005: consider allowing only SHA-pinned actions, and a CODEOWNERS file.
 
 ## 2. Scope & method
@@ -204,7 +204,7 @@ lib/Model.js:11 INSTALL_COMMAND = '(cd "$(mktemp -d)" && curl -fsSLo install.sh 
 
 **Fix.** Recommended: Either add the per-arch binary SHA-256 to the install command (e.g. pass --sha256 <hash> or OPPACRYPT_SHA256) so the hash comes from this repo, or make attestation verification the default in the command (OPPACRYPT_VERIFY_ATTESTATION=1, which needs gh), and enable immutable releases on hexawulf/oppacrypt-cli (Settings -> Releases) so assets cannot be swapped after publish.
 
-**Status:** Deferred — planned for the next CLI release: pin the binary SHA-256 in the setup command. Immutable releases on oppacrypt-cli enabled 2026-12-21 (new releases only)
+**Status:** Fixed in 1.3.1 (GHSA-4fc3-2c39-836h): the setup command pins the SHA-256 of the binary for each CPU, and the installer refuses to install the polkit policy without such a pin or the build attestation. Immutable releases on oppacrypt-cli enabled 2026-12-21 (new releases only)
 
 ### [LOW] AUTHZ-001 — IPC closeVault/closeAll lets a same-user process hold the service busy and starve close-on-lock with no notification
 - **Location:** `Panel.qml:126-142`, `Service.qml:319-331`, `Service.qml:417-437`, `Service.qml:1229-1267`, `Service.qml:856-874`
@@ -743,7 +743,7 @@ The supply chain consists of:
 - **CI tools:**
   - The workflow audit images are now pinned by digest (CICD-001).
   - The apt packages and the Node 24 line float (DEPS-003, info).
-- **`oppacrypt-cli`:** the installer is pinned by commit and SHA-256. The binary is only checked against the release's own `SHA256SUMS` (DEPS-002, deferred).
+- **`oppacrypt-cli`:** the installer is pinned by commit and SHA-256. The binary is only checked against the release's own `SHA256SUMS` (DEPS-002; since 1.3.1 the setup command pins the binary too).
 
 Nothing was upgraded.
 
@@ -762,7 +762,7 @@ Keep these. They are why no finding reached high:
 
 ## 8. Recommendations beyond this PR
 
-- **DEPS-002.** Ship the binary's SHA-256 with the plugin: an installer option in the next CLI release, passed by the setup command. Attestation by default would need a logged-in `gh`. Immutable releases on `oppacrypt-cli` are on since 2026-12-21.
+- **DEPS-002 (done in 1.3.1).** Ship the binary's SHA-256 with the plugin: an installer option in the next CLI release, passed by the setup command. Attestation by default would need a logged-in `gh`. Immutable releases on `oppacrypt-cli` are on since 2026-12-21.
 - **AUTHZ-002.** Let `/proc/self/mountinfo` win over a tray item that says "locked" for a vault that is mounted, or at least arm the post-lock check whenever a mount exists.
 - **LOGGING-004.** Pass the status paths on stdin, not argv, if the CLI can accept them that way. Otherwise other local users can see them in the process list.
 - **LOGGING-005 / VERIFY-001.** Make the end-to-end canary scan look for the wrong-password canary and the notification and error text too. Make `test-launcher.sh` check argv[0], the subcommand, and that the vault path is under the test directory.

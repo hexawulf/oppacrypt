@@ -59,10 +59,10 @@ When `/usr/bin/cryptomator` is executable, a **Cryptomator** section appears bel
 ### 1. Install `oppacrypt-cli` and its polkit policy (for VeraCrypt-compatible vaults)
 
 ```bash
-(cd "$(mktemp -d)" && curl -fsSLo install.sh https://raw.githubusercontent.com/hexawulf/oppacrypt-cli/a893638ff65a2b8e433eca8bb8fd2f8784dacce0/install.sh && echo "a6cebdf8f5f9579490d6c752c36c76794fdcb50caa3fa21732e41b0105b5f194  install.sh" | sha256sum -c - && OPPACRYPT_POLKIT=1 sh install.sh --version 0.6.2)
+(cd "$(mktemp -d)" && curl -fsSLo install.sh https://raw.githubusercontent.com/hexawulf/oppacrypt-cli/aadb2aed06452436573cd998ba693a4791b6e350/install.sh && echo "2302e85bff9262351ab1ca4ddb6fea28bb3fffa6d902cb0b3024d4e04b19130e  install.sh" | sha256sum -c - && OPPACRYPT_POLKIT=1 sh install.sh --version 0.6.2 --sha256-amd64 f6b7cafdf0809043a5cf0854853aa3e1e657125b7c189a7630d6e88328be5009 --sha256-arm64 7cafbd9c4edf8d5226ee7f1d0913f17704223ba36eabcafbada8400b6b5a45c9)
 ```
 
-This downloads the installer of `oppacrypt-cli` 0.6.2 at a fixed commit and runs it only if its checksum matches. The installer checks the binary against the release's `SHA256SUMS`, and uses `sudo` only to copy the binary and the policy into place. It also makes polkit read the new policy. With the GitHub CLI installed, write `OPPACRYPT_VERIFY_ATTESTATION=1` before `OPPACRYPT_POLKIT=1` to also check the build attestation.
+This downloads the installer of `oppacrypt-cli` 0.6.2 at a fixed commit and runs it only if its checksum matches. The two long checksums at the end are those of the 0.6.2 binaries for amd64 and arm64: the installer stops before running a binary that has any other checksum, even if the release itself was changed. It uses `sudo` only to copy the binary and the policy into place. It also makes polkit read the new policy. With the GitHub CLI installed, write `OPPACRYPT_VERIFY_ATTESTATION=1` before `OPPACRYPT_POLKIT=1` to also check the build attestation.
 
 The polkit policy registers three actions for `/usr/local/bin/oppacrypt-cli`:
 
@@ -154,4 +154,4 @@ Your vault files remain untouched on disk and can always be opened directly with
 
 Cryptomator is a trademark of Skymatic GmbH; Oppacrypt is an independent project.
 
-MIT licence · **Oppacrypt `1.3.0`** · Erling Wulf Weinreich (0xWulf) · dev@0xwulf.dev
+MIT licence · **Oppacrypt `1.3.1`** · Erling Wulf Weinreich (0xWulf) · dev@0xwulf.dev
